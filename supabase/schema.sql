@@ -1097,6 +1097,73 @@ begin
     last_seen = now();
 end $$;
 
+-- v23: administrador de libros (corregir datos, portada, reseña o retirar)
+create or replace function public.admin_list_books(p_q text default null, p_status text default null)
+returns table (id uuid, title text, author text, cover_url text, genre text, condition text, status text, description text,
+               created_at timestamptz, owner_id uuid, owner_name text, owner_email text, requests int)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  return query
+    select b.id, b.title, b.author, b.cover_url, b.genre, b.condition, b.status, b.description, b.created_at, b.owner_id,
+           trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')), p.email,
+           (select count(*)::int from public.requests r where r.book_id = b.id)
+    from public.books b join public.profiles p on p.id = b.owner_id
+    where (p_status is null or b.status = p_status)
+      and (coalesce(trim(p_q),'') = '' or public.book_key(b.title, b.author) like '%' || replace(public.book_key(p_q, ''), '|', '') || '%'
+           or p.email ilike '%' || trim(p_q) || '%')
+    order by b.created_at desc
+    limit 500;
+end $$;
+
+create or replace function public.admin_update_book(p_book uuid, p_title text, p_author text, p_genre text, p_condition text, p_cover_url text, p_description text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  if char_length(trim(coalesce(p_title,''))) not between 1 and 160 then raise exception 'El título debe tener entre 1 y 160 caracteres'; end if;
+  if char_length(trim(coalesce(p_author,''))) not between 1 and 120 then raise exception 'El autor debe tener entre 1 y 120 caracteres'; end if;
+  if nullif(trim(coalesce(p_cover_url,'')),'') is not null and p_cover_url !~ '^https://' then raise exception 'La portada debe ser un enlace https'; end if;
+  update public.books set title = trim(p_title), author = trim(p_author), genre = p_genre, condition = p_condition,
+    cover_url = nullif(trim(coalesce(p_cover_url,'')),''), description = nullif(left(trim(coalesce(p_description,'')), 2000), '')
+  where id = p_book;
+  if not found then raise exception 'No encontramos el libro'; end if;
+  -- Los pedidos en curso muestran el título y la portada corregidos
+  update public.requests set book_title = trim(p_title), book_cover = nullif(trim(coalesce(p_cover_url,'')),'')
+  where book_id = p_book and status not in ('entregado','cancelado');
+end $$;
+
+-- Retira un libro del catálogo. Si nunca tuvo pedidos, se elimina por completo. Avisa al donante por correo.
+create or replace function public.admin_remove_book(p_book uuid, p_reason text) returns text
+language plpgsql security definer set search_path = public as $$
+declare b public.books; p public.profiles; s public.settings; v_action text;
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  select * into b from public.books where id = p_book;
+  if b.id is null then raise exception 'No encontramos el libro'; end if;
+  if b.status = 'reservado' then raise exception 'Este libro tiene un pedido en curso: cancela el pedido primero desde Intercambios'; end if;
+  if b.status = 'entregado' then raise exception 'Este libro ya fue entregado; no se puede retirar'; end if;
+  select * into p from public.profiles where id = b.owner_id;
+  select * into s from public.settings where id = 1;
+  if exists (select 1 from public.requests where book_id = b.id) then
+    update public.books set status = 'retirado' where id = b.id;
+    v_action := 'retirado';
+  else
+    delete from public.books where id = b.id;
+    v_action := 'eliminado';
+  end if;
+  if b.status = 'disponible' then
+    perform public.brevo_send(p.email, p.first_name, 'Retiramos tu libro "' || b.title || '" del catálogo',
+      public.mail_layout('Retiramos un libro del catálogo',
+        'Hola ' || public.html_esc(initcap(coalesce(p.first_name,''))) || ',',
+        'Retiramos <b>' || public.html_esc(b.title) || '</b> del catálogo de Sitisbooks'
+          || coalesce(' por este motivo: <i>' || public.html_esc(nullif(trim(p_reason),'')) || '</i>', '') || '.'
+          || '<br><br>Si quieres, puedes volver a publicarlo con los datos correctos o con otra foto.',
+        'Donar un libro', s.site_url || '/donar', 'Si tienes dudas, responde a este correo o escríbenos a ' || public.html_esc(s.mail_from) || '.'),
+      'libro_retirado');
+  end if;
+  return v_action;
+end $$;
+
 -- ---------- Storage ----------
 insert into storage.buckets (id, name, public) values ('comprobantes','comprobantes', false) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public) values ('portadas','portadas', true) on conflict (id) do nothing;
@@ -1160,7 +1227,7 @@ grant execute on function public.save_profile, public.publish_book, public.withd
   public.submit_payment, public.cancel_my_request, public.admin_review_payment, public.admin_update_request,
   public.admin_set_credits, public.update_contact, public.save_address, public.delete_address,
   public.buy_credits, public.admin_review_credit_purchase, public.quote_delivery,
-  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity to authenticated;
+  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book to authenticated;
 
 -- ---------- Permisos de tablas (proyectos Supabase desde mayo 2026 no exponen tablas por defecto) ----------
 -- RLS sigue limitando qué filas ve cada usuario.
