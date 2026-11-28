@@ -3,6 +3,7 @@ import { jsonLd as toJsonLd } from "@/lib/safe";
 import { getSession } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import ReviewCover from "@/components/ReviewCover";
+import Interest from "@/components/Interest";
 import { bookPath, bookShareUrl } from "@/lib/share";
 import GenreTag from "@/components/GenreTag";
 import SmoothLink from "@/components/SmoothLink";
@@ -47,7 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
       {shared && (
         <ReviewCover autoOpen hideTrigger title={shared.title} author={shared.author} url={shared.cover_url} genre={shared.genre} description={shared.description}
           requestHref={shared.request_id ? (user ? `/pedir/${shared.request_id}` : `/ingresar?next=${encodeURIComponent(`/pedir/${shared.request_id}`)}`) : null}
-          shareUrl={bookShareUrl(shared.book_key, myRef)} pageHref={bookPath(shared.book_key)} />
+          shareUrl={bookShareUrl(shared.book_key, myRef)} pageHref={bookPath(shared.book_key)} views7d={shared.views_7d} views={shared.views} />
       )}
       <section className="lp-hero">
         <div className="lp-copy">
@@ -115,10 +116,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         <div className="shelf">
           {books.map((b) => (
             <article className="book" key={b.book_key}>
-              <ReviewCover title={b.title} author={b.author} url={b.cover_url} tag={b.condition} genre={b.genre} description={b.description} requestHref={b.request_id ? `/pedir/${b.request_id}` : null} shareUrl={bookShareUrl(b.book_key, myRef)} pageHref={bookPath(b.book_key)} />
+              <ReviewCover title={b.title} author={b.author} url={b.cover_url} tag={b.condition} genre={b.genre} description={b.description} requestHref={b.request_id ? `/pedir/${b.request_id}` : null} shareUrl={bookShareUrl(b.book_key, myRef)} pageHref={bookPath(b.book_key)} views7d={b.views_7d} views={b.views} />
               <Link className="title" title={b.title} href={bookPath(b.book_key)} style={{ color: "inherit", textDecoration: "none" }}>{b.title}</Link>
               <div className="author" title={b.author}>{b.author}</div>
               <div className="row" style={{ gap: 6 }}><GenreTag genre={b.genre} /><span className="copies">{copiesLabel(b.copies)}</span></div>
+              <Interest week={b.views_7d} total={b.views} />
               {b.request_id
                 ? <Link className="btn sm push" href={`/pedir/${b.request_id}`}>Pedir este libro</Link>
                 : <span className="chip s-disponible push">Tu libro</span>}

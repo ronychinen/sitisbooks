@@ -7,6 +7,7 @@ import { getSession, createClient } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import ShareButtons from "@/components/ShareButtons";
+import Interest from "@/components/Interest";
 import TrackBookView from "@/components/TrackBookView";
 import { CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
 import { bookPath, bookShareUrl, keyFromSlug } from "@/lib/share";
@@ -109,6 +110,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           {copies.length > 0 ? (
             <div className="panel stack" style={{ gap: 12 }}>
               <b>{copiesLabel(copies.length)} {copies.length === 1 ? "disponible" : "disponibles"} en Lima</b>
+              <Interest size="md" week={g.views_7d} total={g.views} />
               {copies.length > 1 && (
                 <div className="row" style={{ gap: 8 }}>
                   {copies.map((c) => <Link key={c.id} className="opt" href={pedir(c.id)}>{c.condition}</Link>)}

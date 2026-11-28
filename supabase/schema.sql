@@ -1324,7 +1324,11 @@ create or replace view public.catalog_groups as
          rep.title, rep.author, rep.genre, rep.condition,
          coalesce(rep.cover_url, (select b2.cover_url from b b2 where b2.book_key = g.book_key and b2.cover_url is not null order by b2.created_at desc limit 1)) as cover_url,
          (select b3.id from b b3 where b3.book_key = g.book_key and b3.owner_id is distinct from auth.uid() order by b3.rank, b3.created_at limit 1) as request_id,
-         coalesce(rep.description, (select b4.description from b b4 where b4.book_key = g.book_key and b4.description is not null order by b4.created_at desc limit 1)) as description
+         coalesce(rep.description, (select b4.description from b b4 where b4.book_key = g.book_key and b4.description is not null order by b4.created_at desc limit 1)) as description,
+         -- Visitas (públicas, para mostrar interés en el catálogo)
+         coalesce((select sum(v.views)::int from public.book_views v where v.book_key = g.book_key
+                    and v.day > (now() at time zone 'America/Lima')::date - 7), 0) as views_7d,
+         coalesce((select sum(v.views)::int from public.book_views v where v.book_key = g.book_key), 0) as views
   from g
   cross join lateral (
     select b1.* from b b1 where b1.book_key = g.book_key

@@ -5,13 +5,14 @@ import BookCover from "./BookCover";
 import GenreTag from "./GenreTag";
 import { isSpanish } from "@/lib/lang";
 import ShareButtons from "./ShareButtons";
+import Interest from "./Interest";
 import { trackBookView } from "@/lib/views";
 import { bookKey } from "@/lib/share";
 
-type Props = { title: string; author: string; url: string | null; tag?: string; genre?: string; description?: string | null; requestHref?: string | null; shareUrl?: string; autoOpen?: boolean; hideTrigger?: boolean; pageHref?: string };
+type Props = { title: string; author: string; url: string | null; tag?: string; genre?: string; description?: string | null; requestHref?: string | null; shareUrl?: string; autoOpen?: boolean; hideTrigger?: boolean; pageHref?: string; views7d?: number; views?: number };
 
 /** Portada clicable del catálogo: abre un modal con la reseña del libro. */
-export default function ReviewCover({ title, author, url, tag, genre, description, requestHref, shareUrl, autoOpen = false, hideTrigger = false, pageHref }: Props) {
+export default function ReviewCover({ title, author, url, tag, genre, description, requestHref, shareUrl, autoOpen = false, hideTrigger = false, pageHref, views7d = 0, views = 0 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // Reseñas guardadas en otro idioma se reemplazan por la versión en español
   const [text, setText] = useState<string | null>(description && isSpanish(description) ? description : null);
@@ -58,6 +59,7 @@ export default function ReviewCover({ title, author, url, tag, genre, descriptio
               <h3 style={{ margin: 0 }}>{title}</h3>
               <span className="muted">{author}</span>
               {genre && <div><GenreTag genre={genre} /></div>}
+              <Interest week={views7d} total={views} />
               {pageHref && <Link href={pageHref} style={{ fontSize: 14 }}>Ver página del libro →</Link>}
             </div>
           </div>
