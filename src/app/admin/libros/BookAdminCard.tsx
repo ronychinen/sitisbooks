@@ -10,7 +10,7 @@ import { bookKey, bookPath } from "@/lib/share";
 
 export type AdminBook = {
   id: string; title: string; author: string; cover_url: string | null; genre: string; condition: string; status: string;
-  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number;
+  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number; views?: number; views_7d?: number;
 };
 const LABEL: Record<string, string> = { disponible: "Disponible", reservado: "Reservado", entregado: "Entregado", retirado: "Retirado" };
 
@@ -69,7 +69,14 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
             <span className={`chip s-${b.status}`}>{LABEL[b.status] ?? b.status}</span>
           </div>
           <span className="muted" style={{ fontSize: 14 }}>{b.author} · {b.condition}</span>
-          <div className="row" style={{ gap: 6 }}><GenreTag genre={b.genre} />{!b.description && <span className="muted" style={{ fontSize: 12 }}>Sin reseña</span>}</div>
+          <div className="row" style={{ gap: 6 }}>
+            <GenreTag genre={b.genre} />
+            <span className="views" title="Visitas a la página del libro y aperturas de su reseña en el catálogo">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+              {b.views ?? 0} visita{(b.views ?? 0) === 1 ? "" : "s"}{b.views_7d ? <span className="muted"> · {b.views_7d} esta semana</span> : null}
+            </span>
+            {!b.description && <span className="muted" style={{ fontSize: 12 }}>Sin reseña</span>}
+          </div>
           <span className="muted" style={{ fontSize: 12.5 }}>Donante: {b.owner_name || "—"}{b.owner_email ? ` · ${b.owner_email}` : ""} · Publicado el {fmtD(b.created_at)}{b.requests ? ` · ${b.requests} pedido(s)` : ""}</span>
         </div>
       </div>

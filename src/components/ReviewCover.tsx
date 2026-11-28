@@ -5,6 +5,8 @@ import BookCover from "./BookCover";
 import GenreTag from "./GenreTag";
 import { isSpanish } from "@/lib/lang";
 import ShareButtons from "./ShareButtons";
+import { trackBookView } from "@/lib/views";
+import { bookKey } from "@/lib/share";
 
 type Props = { title: string; author: string; url: string | null; tag?: string; genre?: string; description?: string | null; requestHref?: string | null; shareUrl?: string; autoOpen?: boolean; hideTrigger?: boolean; pageHref?: string };
 
@@ -17,6 +19,7 @@ export default function ReviewCover({ title, author, url, tag, genre, descriptio
 
   function open() {
     ref.current?.showModal();
+    trackBookView(bookKey(title, author));
     if (text || state !== "idle") return;
     // Libros publicados sin reseña: la buscamos al abrir
     setState("loading");

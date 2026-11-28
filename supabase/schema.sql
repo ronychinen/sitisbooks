@@ -1097,17 +1097,43 @@ begin
     last_seen = now();
 end $$;
 
+-- v24: visitas por libro (página del libro + reseña abierta en el catálogo)
+create table if not exists public.book_views (
+  book_key text not null,
+  day      date not null,
+  views    int  not null default 0,
+  primary key (book_key, day)
+);
+alter table public.book_views enable row level security;
+drop policy if exists "visitas solo admin" on public.book_views;
+create policy "visitas solo admin" on public.book_views for select to authenticated using (public.is_admin());
+grant select on public.book_views to authenticated;
+
+create or replace function public.track_book_view(p_key text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_key is null or char_length(p_key) > 300 then return; end if;
+  if not exists (select 1 from public.books b where public.book_key(b.title, b.author) = p_key) then return; end if;
+  insert into public.book_views as v (book_key, day, views) values (p_key, (now() at time zone 'America/Lima')::date, 1)
+  on conflict (book_key, day) do update set views = v.views + 1;
+end $$;
+
+drop function if exists public.admin_list_books(text, text);
+
 -- v23: administrador de libros (corregir datos, portada, reseña o retirar)
 create or replace function public.admin_list_books(p_q text default null, p_status text default null)
 returns table (id uuid, title text, author text, cover_url text, genre text, condition text, status text, description text,
-               created_at timestamptz, owner_id uuid, owner_name text, owner_email text, requests int)
+               created_at timestamptz, owner_id uuid, owner_name text, owner_email text, requests int, views int, views_7d int)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Solo admin'; end if;
   return query
     select b.id, b.title, b.author, b.cover_url, b.genre, b.condition, b.status, b.description, b.created_at, b.owner_id,
            trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')), p.email,
-           (select count(*)::int from public.requests r where r.book_id = b.id)
+           (select count(*)::int from public.requests r where r.book_id = b.id),
+           coalesce((select sum(v.views)::int from public.book_views v where v.book_key = public.book_key(b.title, b.author)), 0),
+           coalesce((select sum(v.views)::int from public.book_views v where v.book_key = public.book_key(b.title, b.author)
+                      and v.day > (now() at time zone 'America/Lima')::date - 7), 0)
     from public.books b join public.profiles p on p.id = b.owner_id
     where (p_status is null or b.status = p_status)
       and (coalesce(trim(p_q),'') = '' or public.book_key(b.title, b.author) like '%' || replace(public.book_key(p_q, ''), '|', '') || '%'
@@ -1228,6 +1254,7 @@ grant execute on function public.save_profile, public.publish_book, public.withd
   public.admin_set_credits, public.update_contact, public.save_address, public.delete_address,
   public.buy_credits, public.admin_review_credit_purchase, public.quote_delivery,
   public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book to authenticated;
+grant execute on function public.track_book_view(text) to anon, authenticated;
 
 -- ---------- Permisos de tablas (proyectos Supabase desde mayo 2026 no exponen tablas por defecto) ----------
 -- RLS sigue limitando qué filas ve cada usuario.

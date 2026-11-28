@@ -7,6 +7,7 @@ import { getSession, createClient } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import ShareButtons from "@/components/ShareButtons";
+import TrackBookView from "@/components/TrackBookView";
 import { CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
 import { bookPath, bookShareUrl, keyFromSlug } from "@/lib/share";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -91,6 +92,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <div className="stack" style={{ gap: 32 }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(jsonLd) }} />
+      <TrackBookView bookKey={g.book_key} />
       <nav className="muted crumbs" aria-label="Ruta">
         <Link href="/#catalogo">Catálogo</Link> › <Link href={`/?g=${encodeURIComponent(g.genre)}#catalogo`}>{g.genre}</Link> › <span>{g.title}</span>
       </nav>
