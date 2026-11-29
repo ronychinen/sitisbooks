@@ -7,7 +7,7 @@ import { CONDITIONS, GENRES, contactViolation } from "@/lib/constants";
 import BookCover from "@/components/BookCover";
 import AddressSelect from "@/components/AddressSelect";
 import ShareButtons from "@/components/ShareButtons";
-import CoverScan, { type ScanPick } from "./CoverScan";
+import CoverScan from "./CoverScan";
 import CoverEditor from "@/components/CoverEditor";
 import { bookKey, bookShareUrl } from "@/lib/share";
 import type { Address } from "@/lib/constants";
@@ -173,18 +173,12 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     router.refresh();
   }
 
-  // Resultado del escaneo de la portada: completa título, autor y portada
-  function onScan(p: ScanPick) {
-    setDone(""); setError(""); typedTitle.current = false; setSugs([]); setSugOpen(false);
-    const t = p.title.trim().slice(0, 160), a = p.author.trim().slice(0, 120);
-    setTitle(t);
-    setAuthor(a && !contactViolation(a) ? a : "");
-    lastQuery.current = `${t}|${a}`;
-    summaryEdited.current = false; summaryFor.current = "";
+  // Foto de la portada tomada por el usuario: queda como portada confirmada (no se busca otra)
+  function onPhoto(blob: Blob) {
+    setDone(""); setError("");
+    scanned.current = true;
     setCandidates(null); setPicked(null);
-    if (p.cover) { scanned.current = true; setCover({ kind: "url", url: p.cover }); }
-    else if (p.photo) { scanned.current = true; upload(p.photo); }
-    else { scanned.current = false; setCover(null); }
+    upload(blob);
   }
 
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
@@ -197,7 +191,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           <ShareButtons small url={bookShareUrl(doneKey, refCode)} text={`Acabo de donar "${done}" en Sitisbooks 📚 Si te interesa, pídelo aquí:`} />
         </div>
       )}
-      <CoverScan onPick={onScan} />
+      <CoverScan onPhoto={onPhoto} busy={uploading} />
       {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(b) => { setEditing(null); scanned.current = true; upload(b); }} />}
       <div className="grid2">
         <label className="ac">Título<input id="title" required maxLength={160} autoComplete="off" role="combobox" aria-expanded={sugOpen && sugs.length > 0} aria-controls="title-sugs" aria-invalid={!!titleErr} value={title}
