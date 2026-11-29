@@ -2,7 +2,16 @@ export const LIMA = ["Ancón","Ate","Barranco","Breña","Carabayllo","Chaclacayo
 export const CALLAO = ["Bellavista","Callao","Carmen de la Legua Reynoso","La Perla","La Punta","Mi Perú","Ventanilla"];
 export const DISTRICTS = [...LIMA, ...CALLAO];
 export const GENRES = ["Novela","Literatura peruana","Infantil y juvenil","Negocios","Autoayuda","Ciencia","Historia","Poesía","Cómic y manga","Académico","Tecnología","Diseño","Otros"];
-export const CONDITIONS = ["Nuevo","Como nuevo","Buen estado","Usado"];
+export const CONDITIONS = ["Nuevo","Como nuevo","Buen estado","Estado aceptable","Deteriorado"];
+/** Qué significa cada estado (se muestra al donar y al pedir). */
+export const CONDITION_INFO: Record<string, string> = {
+  "Nuevo": "Sin uso, en perfectas condiciones.",
+  "Como nuevo": "Prácticamente impecable, sin señales apreciables de uso.",
+  "Buen estado": "Usado con cuidado, con señales leves de uso.",
+  "Estado aceptable": "Desgaste considerable, hojas amarillentas, marcas o anotaciones menores.",
+  "Deteriorado": "Daños visibles, manchas, hojas sueltas o encuadernación deteriorada.",
+  "Usado": "Desgaste considerable, hojas amarillentas, marcas o anotaciones menores.",
+};
 
 export const STATUS_LABEL: Record<string, string> = {
   pendiente_pago: "Pendiente de pago",
@@ -32,7 +41,7 @@ export type CatalogGroup = {
   description?: string | null;
   views_7d?: number; views?: number;
 };
-export const CONDITION_RANK: Record<string, number> = { "Nuevo": 1, "Como nuevo": 2, "Buen estado": 3, "Usado": 4 };
+export const CONDITION_RANK: Record<string, number> = { "Nuevo": 1, "Como nuevo": 2, "Buen estado": 3, "Estado aceptable": 4, "Usado": 4, "Deteriorado": 5 };
 export const copiesLabel = (n: number) => `${n} ${n === 1 ? "ejemplar" : "ejemplares"}`;
 /** Libro propio (vista my_books). */
 export type MyBook = Omit<CatalogBook, "is_mine" | "book_key"> & { status: string };

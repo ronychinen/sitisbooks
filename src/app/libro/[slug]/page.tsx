@@ -9,7 +9,7 @@ import GenreTag from "@/components/GenreTag";
 import ShareButtons from "@/components/ShareButtons";
 import Interest from "@/components/Interest";
 import TrackBookView from "@/components/TrackBookView";
-import { CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
+import { CONDITION_INFO, CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
 import { bookPath, bookShareUrl, keyFromSlug } from "@/lib/share";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { findSummary } from "@/lib/summary";
@@ -113,9 +113,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
               <Interest size="md" week={g.views_7d} total={g.views} />
               {copies.length > 1 && (
                 <div className="row" style={{ gap: 8 }}>
-                  {copies.map((c) => <Link key={c.id} className="opt" href={pedir(c.id)}>{c.condition}</Link>)}
+                  {copies.map((c) => <Link key={c.id} className="opt" title={CONDITION_INFO[c.condition]} href={pedir(c.id)}>{c.condition}</Link>)}
                 </div>
               )}
+              {CONDITION_INFO[copies[0].condition] && <p className="cond-note"><b>{copies[0].condition}:</b> {CONDITION_INFO[copies[0].condition]}</p>}
               <Link className="btn lg" style={{ alignSelf: "flex-start" }} href={pedir(copies[0].id)}>Pedir este libro</Link>
               <span className="muted" style={{ fontSize: 13 }}>Usas 1 crédito y pagas solo el delivery y una comisión fija. {user ? "" : "Al registrarte recibes 1 crédito de bienvenida."}</span>
             </div>

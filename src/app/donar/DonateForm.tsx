@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { extFor, optimizeImage } from "@/lib/image";
-import { CONDITIONS, GENRES, contactViolation } from "@/lib/constants";
+import { CONDITIONS, CONDITION_INFO, GENRES, contactViolation } from "@/lib/constants";
 import BookCover from "@/components/BookCover";
 import AddressSelect from "@/components/AddressSelect";
 import ShareButtons from "@/components/ShareButtons";
@@ -280,12 +280,16 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
             <option value="">Elige</option>{GENRES.map((g) => <option key={g}>{g}</option>)}
           </select>
         </label>
-        <label>Estado del libro
-          <select id="condition" required value={condition} onChange={(e) => setCondition(e.target.value)}>
-            <option value="">Elige</option>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
       </div>
+      <fieldset className="cond-pick">
+        <legend>Estado del libro</legend>
+        {CONDITIONS.map((c) => (
+          <label key={c} className={`cond-opt${condition === c ? " on" : ""}`}>
+            <input type="radio" name="condition" value={c} required checked={condition === c} onChange={() => setCondition(c)} />
+            <span><b>{c}</b><small>{CONDITION_INFO[c]}</small></span>
+          </label>
+        ))}
+      </fieldset>
       <AddressSelect label="Dirección de recojo" addresses={addresses} value={addressId} onChange={setAddressId} next="/donar" />
       {error && <p className="error">{error}</p>}
       <p className="muted" style={{ fontSize: 13 }}>Por tu seguridad, no incluyas teléfonos, correos ni redes sociales: Sitisbooks coordina todo por ti.</p>

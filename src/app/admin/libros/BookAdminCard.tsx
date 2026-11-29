@@ -8,7 +8,7 @@ import BookCover from "@/components/BookCover";
 import CoverEditor from "@/components/CoverEditor";
 import OwnerPicker, { type Owner } from "./OwnerPicker";
 import GenreTag from "@/components/GenreTag";
-import { CONDITIONS, GENRES, fmtD } from "@/lib/constants";
+import { CONDITIONS, CONDITION_INFO, GENRES, fmtD } from "@/lib/constants";
 import { bookKey, bookPath } from "@/lib/share";
 
 export type AdminBook = {
@@ -118,7 +118,8 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
             <label>Título<input required maxLength={160} value={f.title} onChange={set("title")} /></label>
             <label>Autor<input required maxLength={120} value={f.author} onChange={set("author")} /></label>
             <label>Género<select value={f.genre} onChange={set("genre")}>{GENRES.map((g) => <option key={g}>{g}</option>)}</select></label>
-            <label>Estado del libro<select value={f.condition} onChange={set("condition")}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label>Estado del libro<select value={f.condition} onChange={set("condition")}>{(CONDITIONS.includes(f.condition) ? CONDITIONS : [f.condition, ...CONDITIONS]).map((c) => <option key={c}>{c}</option>)}</select>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{CONDITION_INFO[f.condition]}</span></label>
           </div>
           {canChangeOwner
             ? <OwnerPicker value={owner} onChange={setOwner} />

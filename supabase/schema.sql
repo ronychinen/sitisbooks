@@ -1208,6 +1208,9 @@ begin
   where id = p_book;
 end $$;
 
+-- v26: estados del libro: Nuevo, Como nuevo, Buen estado, Estado aceptable, Deteriorado ("Usado" pasa a "Estado aceptable")
+update public.books set condition = 'Estado aceptable' where condition = 'Usado';
+
 -- ---------- Storage ----------
 insert into storage.buckets (id, name, public) values ('comprobantes','comprobantes', false) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public) values ('portadas','portadas', true) on conflict (id) do nothing;
@@ -1330,7 +1333,7 @@ create or replace view public.catalog_groups as
   with b as (
     select id, title, author, cover_url, genre, condition, created_at, owner_id, description,
            public.book_key(title, author) as book_key,
-           case condition when 'Nuevo' then 1 when 'Como nuevo' then 2 when 'Buen estado' then 3 else 4 end as rank
+           case condition when 'Nuevo' then 1 when 'Como nuevo' then 2 when 'Buen estado' then 3 when 'Deteriorado' then 5 else 4 end as rank
     from public.books where status = 'disponible'
   ), g as (
     select book_key, count(*)::int as copies,

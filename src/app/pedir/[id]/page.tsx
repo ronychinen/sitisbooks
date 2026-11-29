@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAddresses, requireProfile } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
-import { CONDITION_RANK, copiesLabel, type CatalogBook, type Settings } from "@/lib/constants";
+import { CONDITION_INFO, CONDITION_RANK, copiesLabel, type CatalogBook, type Settings } from "@/lib/constants";
 import RequestPanel from "./RequestPanel";
 import ShareButtons from "@/components/ShareButtons";
 import { bookShareUrl } from "@/lib/share";
@@ -38,13 +38,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div><GenreTag genre={b.genre} /></div>
           <h1 style={{ fontSize: 32 }}>{b.title}</h1>
           <p className="muted" style={{ marginTop: 4 }}>{b.author} · {b.condition}</p>
+          {CONDITION_INFO[b.condition] && <p className="cond-note"><b>{b.condition}:</b> {CONDITION_INFO[b.condition]}</p>}
         </div>
         {copies.length > 1 && (
           <div className="stack" style={{ gap: 8 }}>
             <b style={{ fontSize: 14 }}>{copiesLabel(copies.length)} disponibles · elige el estado</b>
             <div className="row" style={{ gap: 8 }}>
               {copies.map((c) => (
-                <Link key={c.id} href={`/pedir/${c.id}`} className={`opt${c.id === b.id ? " on" : ""}`} aria-current={c.id === b.id ? "true" : undefined}>{c.condition}</Link>
+                <Link key={c.id} href={`/pedir/${c.id}`} title={CONDITION_INFO[c.condition]} className={`opt${c.id === b.id ? " on" : ""}`} aria-current={c.id === b.id ? "true" : undefined}>{c.condition}</Link>
               ))}
             </div>
           </div>

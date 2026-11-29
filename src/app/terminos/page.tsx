@@ -86,7 +86,7 @@ export default function Page() {
 
       <section><h2 id="estado">7. Estado de los libros y reclamos</h2>
         <ol>
-          <li>El estado de cada libro (Nuevo, Como nuevo, Buen estado, Usado) lo declara su donante. Sitisbooks no inspecciona cada ejemplar en detalle.</li>
+          <li>El estado de cada libro (Nuevo, Como nuevo, Buen estado, Estado aceptable o Deteriorado) lo declara su donante según las descripciones de la web. Sitisbooks no inspecciona cada ejemplar en detalle.</li>
           <li>Si recibes un libro distinto al pedido, incompleto o en un estado claramente peor al declarado, avísanos dentro de las 48 horas siguientes a la entrega, con fotos. Evaluaremos el caso y, si corresponde, te devolveremos el crédito y aplicaremos medidas al donante.</li>
           <li>Los libros usados pueden tener señales normales de uso (subrayados leves, desgaste en la tapa, nombres escritos) que no se consideran defectos si coinciden con el estado declarado.</li>
         </ol></section>

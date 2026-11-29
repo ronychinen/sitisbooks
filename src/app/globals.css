@@ -328,3 +328,14 @@ tfoot th,tfoot td{border-bottom:0;border-top:2px solid var(--line);background:va
 .ce-stage{position:relative;width:100%;height:min(56vh,440px);background:#111827;border-radius:12px;overflow:hidden}
 .ce-zoom{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
 .ce-zoom input{flex:1;accent-color:var(--accent)}
+.cond-pick{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.cond-pick legend{font-size:13px;font-weight:600;margin-bottom:6px;padding:0}
+.cond-opt{display:flex;flex-direction:row;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:400}
+.cond-opt:hover{border-color:#B9C9E6}
+.cond-opt.on{border-color:var(--accent);background:#F2F6FE;box-shadow:0 0 0 1px var(--accent) inset}
+.cond-opt input{margin:3px 0 0;accent-color:var(--accent);flex:none}
+.cond-opt span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cond-opt b{font-size:14px}
+.cond-opt small{font-size:12.5px;color:var(--muted);line-height:1.4}
+.cond-note{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.cond-note b{color:var(--ink)}
