@@ -35,7 +35,7 @@ export default function FileDrop({ file, onChange, label = "Comprobante de pago"
           <span className="fd-ico" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
           </span>
-          <span className="fd-txt"><b>Sube la captura de tu pago</b><span className="muted">Toca para elegir o arrastra aquí · imagen o PDF, máx. 8 MB</span></span>
+          <span className="fd-txt"><b>Sube la captura de tu pago</b><span className="muted">Toca para elegir o arrastra aquí · foto, captura o PDF</span></span>
         </button>
       )}
     </div>

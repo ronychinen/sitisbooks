@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { extFor, optimizeImage } from "@/lib/image";
 import { soles } from "@/lib/constants";
 import FileDrop from "@/components/FileDrop";
 
@@ -17,12 +18,14 @@ export default function PaymentForm({ requestId, total }: { requestId: string; t
     e.preventDefault();
     if (!file) { setError("Adjunta la captura o foto de tu comprobante."); return; }
     if (!file.type.startsWith("image/") && file.type !== "application/pdf") { setError("El comprobante debe ser una imagen o PDF."); return; }
-    if (file.size > 8 * 1024 * 1024) { setError("El archivo pesa más de 8 MB."); return; }
+    if (file.size > (file.type === "application/pdf" ? 8 : 20) * 1024 * 1024) { setError(file.type === "application/pdf" ? "El PDF pesa más de 8 MB." : "La imagen pesa más de 20 MB."); return; }
     setBusy(true); setError("");
     const { data: { user } } = await supabase.auth.getUser();
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    // Las fotos se reducen (legibles, sin metadatos); los PDF se suben tal cual
+    const body = file.type === "application/pdf" ? file : await optimizeImage(file, { maxSide: 1800, quality: 0.85 });
+    const ext = extFor(body);
     const path = `${user!.id}/${requestId}-${Date.now()}.${ext}`;
-    const up = await supabase.storage.from("comprobantes").upload(path, file, { contentType: file.type });
+    const up = await supabase.storage.from("comprobantes").upload(path, body, { contentType: body.type || file.type });
     if (up.error) { setBusy(false); setError("No pudimos subir el comprobante. Inténtalo de nuevo."); return; }
     // Enlace temporal (7 días) para adjuntar el comprobante en el aviso al admin
     const signed = await supabase.storage.from("comprobantes").createSignedUrl(path, 7 * 24 * 3600);

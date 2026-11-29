@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { extFor, optimizeImage } from "@/lib/image";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import { CONDITIONS, GENRES, fmtD } from "@/lib/constants";
@@ -26,12 +27,12 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
   async function upload(file?: File) {
     if (!file) return;
     if (!file.type.startsWith("image/")) return setMsg({ ok: false, t: "La portada debe ser una imagen." });
-    if (file.size > 5 * 1024 * 1024) return setMsg({ ok: false, t: "La imagen debe pesar menos de 5 MB." });
+    if (file.size > 20 * 1024 * 1024) return setMsg({ ok: false, t: "La imagen debe pesar menos de 20 MB." });
     setBusy(true); setMsg(null);
     const sb = createClient();
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `${adminId}/admin-${b.id}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from("portadas").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+    const body = await optimizeImage(file, { maxSide: 1200, quality: 0.82 });
+    const path = `${adminId}/admin-${b.id}-${Date.now()}.${extFor(body)}`;
+    const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setBusy(false);
     if (error) return setMsg({ ok: false, t: "No se pudo subir la imagen." });
     setF({ ...f, cover: sb.storage.from("portadas").getPublicUrl(path).data.publicUrl });

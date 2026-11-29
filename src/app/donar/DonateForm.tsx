@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { extFor, optimizeImage } from "@/lib/image";
 import { CONDITIONS, GENRES, contactViolation } from "@/lib/constants";
 import BookCover from "@/components/BookCover";
 import AddressSelect from "@/components/AddressSelect";
 import ShareButtons from "@/components/ShareButtons";
+import CoverScan, { type ScanPick } from "./CoverScan";
 import { bookKey, bookShareUrl } from "@/lib/share";
 import type { Address } from "@/lib/constants";
 
@@ -130,14 +132,14 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     }
   }
 
-  async function upload(file: File) {
+  async function upload(file: File | Blob) {
     if (!file.type.startsWith("image/")) { setError("Sube una imagen (JPG o PNG)."); return; }
-    if (file.size > 5 * 1024 * 1024) { setError("La imagen pesa más de 5 MB."); return; }
+    if (file.size > 20 * 1024 * 1024) { setError("La imagen pesa más de 20 MB."); return; }
     setUploading(true); setError("");
     const { data: { user } } = await supabase.auth.getUser();
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${user!.id}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("portadas").upload(path, file, { contentType: file.type });
+    const body = file instanceof File ? await optimizeImage(file, { maxSide: 1200, quality: 0.82 }) : file;
+    const path = `${user!.id}/${crypto.randomUUID()}.${extFor(body)}`;
+    const { error } = await supabase.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setUploading(false);
     if (error) { setError("No pudimos subir la foto. Inténtalo de nuevo."); return; }
     const { data } = supabase.storage.from("portadas").getPublicUrl(path);
@@ -165,6 +167,20 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     router.refresh();
   }
 
+  // Resultado del escaneo de la portada: completa título, autor y portada
+  function onScan(p: ScanPick) {
+    setDone(""); setError(""); typedTitle.current = false; setSugs([]); setSugOpen(false);
+    const t = p.title.trim().slice(0, 160), a = p.author.trim().slice(0, 120);
+    setTitle(t);
+    setAuthor(a && !contactViolation(a) ? a : "");
+    lastQuery.current = `${t}|${a}`;
+    summaryEdited.current = false; summaryFor.current = "";
+    setCandidates(null); setPicked(null);
+    if (p.cover) setCover({ kind: "url", url: p.cover });
+    else if (p.photo) upload(p.photo);
+    else setCover(null);
+  }
+
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
 
   return (
@@ -175,6 +191,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           <ShareButtons small url={bookShareUrl(doneKey, refCode)} text={`Acabo de donar "${done}" en Sitisbooks 📚 Si te interesa, pídelo aquí:`} />
         </div>
       )}
+      <CoverScan onPick={onScan} />
       <div className="grid2">
         <label className="ac">Título<input id="title" required maxLength={160} autoComplete="off" role="combobox" aria-expanded={sugOpen && sugs.length > 0} aria-controls="title-sugs" aria-invalid={!!titleErr} value={title}
             onChange={(e) => { typedTitle.current = true; setTitle(e.target.value); setDone(""); }}
