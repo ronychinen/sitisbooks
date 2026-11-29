@@ -50,6 +50,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </div>
           </div>
         )}
+        <p className="cond-note">Al pedirlo aceptas recibir el libro en el estado en que fue clasificado: no se aceptan reclamos ni devoluciones por su estado. <Link href="/terminos#estado">Ver términos</Link></p>
         <RequestPanel bookId={b.id} credits={profile.credits} settings={s} addresses={addresses} canRequest={!own && !unavailable && !noCredits} />
         <p className="note">Pagas por Yape o transferencia en el siguiente paso. Reservamos el libro para ti mientras subes tu comprobante. Sitisbooks coordina el recojo y la entrega; no compartimos tus datos con el donante.</p>
         {own ? <p className="error">Este libro es tuyo.</p>

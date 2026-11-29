@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
       <div>
         <p className="eyebrow">Actualizado el {TERMS_UPDATED}</p>
         <h2>Revisa nuestros Términos y condiciones</h2>
-        <p className="muted" style={{ marginTop: 6 }}>Para seguir usando Sitisbooks necesitamos que los aceptes. Incluyen tu compromiso de entregar los libros que donas, cómo funcionan los créditos y cómo cuidamos tus datos.</p>
+        <p className="muted" style={{ marginTop: 6 }}>Para seguir usando Sitisbooks necesitamos que los aceptes. Lo nuevo: los libros usados se entregan en el estado en que fueron clasificados, sin reclamos ni devoluciones por su estado. También incluyen tu compromiso de entregar los libros que donas, cómo funcionan los créditos y cómo cuidamos tus datos.</p>
       </div>
       <AcceptForm next={safeNext} />
     </div>

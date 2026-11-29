@@ -87,8 +87,11 @@ export default function Page() {
       <section><h2 id="estado">7. Estado de los libros y reclamos</h2>
         <ol>
           <li>El estado de cada libro (Nuevo, Como nuevo, Buen estado, Estado aceptable o Deteriorado) lo declara su donante según las descripciones de la web. Sitisbooks no inspecciona cada ejemplar en detalle.</li>
-          <li>Si recibes un libro distinto al pedido, incompleto o en un estado claramente peor al declarado, avísanos dentro de las 48 horas siguientes a la entrega, con fotos. Evaluaremos el caso y, si corresponde, te devolveremos el crédito y aplicaremos medidas al donante.</li>
-          <li>Los libros usados pueden tener señales normales de uso (subrayados leves, desgaste en la tapa, nombres escritos) que no se consideran defectos si coinciden con el estado declarado.</li>
+          <li>Salvo los clasificados como “Nuevo”, los libros de Sitisbooks son <b>usados</b>. Al pedir un libro aceptas que no es nuevo y que puede tener señales de uso propias de su estado (subrayados, desgaste en la tapa, hojas amarillentas, nombres escritos, entre otras).</li>
+          <li>Al pedir un libro aceptas recibirlo <b>en el estado en que fue clasificado</b>. Sitisbooks no se hace responsable del estado de los libros usados entregados y, en la medida permitida por la ley, <b>no se aceptan reclamos ni devoluciones por el estado del libro</b>, ni se reembolsan el crédito, el delivery ni la comisión por ese motivo.</li>
+          <li>Única excepción: si recibes un libro distinto al que pediste (otro título o autor), avísanos dentro de las 48 horas siguientes a la entrega, con fotos, y te devolveremos el crédito.</li>
+          <li>Si un donante clasifica sus libros de forma engañosa de manera reiterada, Sitisbooks puede retirar sus publicaciones y suspender su cuenta.</li>
+          <li>Nada de lo anterior limita los derechos que la legislación peruana de protección al consumidor te reconoce, ni tu derecho a usar el Libro de Reclamaciones.</li>
         </ol></section>
 
       <section><h2 id="conducta">8. Conductas prohibidas</h2>
