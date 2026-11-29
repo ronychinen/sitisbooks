@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
   const text = (req.nextUrl.searchParams.get("text") || "").slice(0, 400);
   const big = (req.nextUrl.searchParams.get("big") || "").slice(0, 160);
   const ocr = new Set(words(`${big} ${text}`));
+  const bigW = new Set(words(big));
   if (ocr.size === 0) return NextResponse.json({ hits: [] });
 
   const qBig = words(big).slice(0, 8).join(" ");
@@ -55,7 +56,9 @@ export async function GET(req: NextRequest) {
     if (!tw.length) continue;
     const tHit = tw.filter((w) => ocr.has(w)).length / tw.length;
     const aHit = aw.length ? aw.filter((w) => ocr.has(w)).length / aw.length : 0;
-    const score = tHit * 2 + aHit + (h.url ? 0.1 : 0);
+    // El título suele ser la letra más grande de la portada: pesa más si aparece ahí
+    const tBig = tw.filter((w) => bigW.has(w)).length / tw.length;
+    const score = tHit * 2 + tBig * 2 + aHit + (h.url ? 0.1 : 0);
     if (tHit < 0.5) continue;
     const key = `${tw.join(" ")}|${aw.join(" ")}`;
     const prev = seen.get(key);
