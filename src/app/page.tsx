@@ -34,11 +34,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
   }
   const [{ data }, { data: last }, { data: sharedData }] = await Promise.all([
     query,
-    supabase.from("catalog_groups").select("*").order("created_at", { ascending: false }).limit(3),
+    supabase.from("catalog_groups").select("*").order("created_at", { ascending: false }).limit(60),
     libro ? supabase.from("catalog_groups").select("*").eq("book_key", libro.slice(0, 300)).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const shared = sharedData as CatalogGroup | null;
-  const latest = (last ?? []) as CatalogGroup[];
+  // 3 libros al azar en cada carga, priorizando los que tienen portada
+  const pool = (last ?? []) as CatalogGroup[];
+  const shuffle = <T,>(a: T[]) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+  const latest = [...shuffle(pool.filter((b) => b.cover_url)), ...shuffle(pool.filter((b) => !b.cover_url))].slice(0, 3);
   const books = (data ?? []) as CatalogGroup[];
   const filtered = !!(q || g);
 
