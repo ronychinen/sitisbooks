@@ -94,7 +94,8 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   // Sugerencias de títulos mientras se escribe
   useEffect(() => {
     const q = title.trim();
-    if (!typedTitle.current || q.length < 3 || titleErr) { setSugs([]); return; }
+    // Con foto propia de portada no se sugieren libros: título y autor se escriben a mano
+    if (scanned.current || !typedTitle.current || q.length < 3 || titleErr) { setSugs([]); return; }
     const id = ++sugReq.current;
     const t = setTimeout(async () => {
       try {
@@ -176,7 +177,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   // Foto de la portada tomada por el usuario: queda como portada confirmada (no se busca otra)
   function onPhoto(blob: Blob) {
     setDone(""); setError("");
-    scanned.current = true;
+    scanned.current = true; sugReq.current++; setSugs([]); setSugOpen(false);
     setCandidates(null); setPicked(null);
     upload(blob);
   }
