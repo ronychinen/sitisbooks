@@ -1190,6 +1190,24 @@ begin
   return v_action;
 end $$;
 
+-- v25: el admin puede cambiar el donante de un libro (toma la dirección principal del nuevo donante para el recojo)
+create or replace function public.admin_set_book_owner(p_book uuid, p_owner uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare b public.books; a public.addresses;
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  select * into b from public.books where id = p_book;
+  if b.id is null then raise exception 'No encontramos el libro'; end if;
+  if b.owner_id = p_owner then return; end if;
+  if b.status not in ('disponible','retirado') then raise exception 'Solo se puede cambiar el donante de libros disponibles o retirados'; end if;
+  if not exists (select 1 from public.profiles where id = p_owner and banned_at is null) then raise exception 'El nuevo donante no existe o está suspendido'; end if;
+  select * into a from public.addresses where user_id = p_owner order by is_default desc, created_at limit 1;
+  if a.id is null then raise exception 'El nuevo donante no tiene una dirección registrada para el recojo'; end if;
+  update public.books set owner_id = p_owner, district = a.district, pickup_label = a.label,
+    pickup_address = concat_ws(', ', a.address, a.unit), pickup_reference = a.reference, pickup_lat = a.lat, pickup_lng = a.lng
+  where id = p_book;
+end $$;
+
 -- ---------- Storage ----------
 insert into storage.buckets (id, name, public) values ('comprobantes','comprobantes', false) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public) values ('portadas','portadas', true) on conflict (id) do nothing;
@@ -1253,7 +1271,7 @@ grant execute on function public.save_profile, public.publish_book, public.withd
   public.submit_payment, public.cancel_my_request, public.admin_review_payment, public.admin_update_request,
   public.admin_set_credits, public.update_contact, public.save_address, public.delete_address,
   public.buy_credits, public.admin_review_credit_purchase, public.quote_delivery,
-  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book to authenticated;
+  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book, public.admin_set_book_owner to authenticated;
 grant execute on function public.track_book_view(text) to anon, authenticated;
 
 -- ---------- Permisos de tablas (proyectos Supabase desde mayo 2026 no exponen tablas por defecto) ----------

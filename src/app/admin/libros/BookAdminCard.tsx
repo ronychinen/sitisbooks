@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { extFor, optimizeImage } from "@/lib/image";
 import BookCover from "@/components/BookCover";
 import CoverEditor from "@/components/CoverEditor";
+import OwnerPicker, { type Owner } from "./OwnerPicker";
 import GenreTag from "@/components/GenreTag";
 import { CONDITIONS, GENRES, fmtD } from "@/lib/constants";
 import { bookKey, bookPath } from "@/lib/share";
@@ -21,13 +22,16 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [f, setF] = useState({ title: b.title, author: b.author, genre: b.genre, condition: b.condition, cover: b.cover_url ?? "", description: b.description ?? "" });
   const [reason, setReason] = useState("");
+  const startOwner: Owner = { id: b.owner_id, name: b.owner_name, email: b.owner_email };
+  const [owner, setOwner] = useState<Owner>(startOwner);
+  const canChangeOwner = b.status === "disponible" || b.status === "retirado";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   const [editing, setEditing] = useState<string | null>(null);
 
-  async function upload(file?: File | Blob) {
+  async function upload(file?: File | Blob, autosave = false) {
     if (!file) return;
     if (!file.type.startsWith("image/")) return setMsg({ ok: false, t: "La portada debe ser una imagen." });
     if (file.size > 20 * 1024 * 1024) return setMsg({ ok: false, t: "La imagen debe pesar menos de 20 MB." });
@@ -38,8 +42,18 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
     const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setBusy(false);
     if (error) return setMsg({ ok: false, t: "No se pudo subir la imagen." });
-    setF({ ...f, cover: sb.storage.from("portadas").getPublicUrl(path).data.publicUrl });
-    setMsg({ ok: true, t: "Portada cargada. Pulsa Guardar cambios." });
+    const url = sb.storage.from("portadas").getPublicUrl(path).data.publicUrl;
+    setF((cur) => ({ ...cur, cover: url }));
+    if (!autosave) return setMsg({ ok: true, t: "Portada cargada. Pulsa Guardar cambios." });
+    // Recorte/giro: la portada se guarda al instante (con los datos que ya tiene el libro)
+    setBusy(true);
+    const { error: e2 } = await sb.rpc("admin_update_book", {
+      p_book: b.id, p_title: b.title, p_author: b.author, p_genre: b.genre, p_condition: b.condition, p_cover_url: url, p_description: b.description ?? "",
+    });
+    setBusy(false);
+    if (e2) return setMsg({ ok: false, t: e2.message });
+    setMsg({ ok: true, t: "Portada guardada." });
+    router.refresh();
   }
 
   async function save(e: React.FormEvent) {
@@ -48,9 +62,13 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
     const { error } = await createClient().rpc("admin_update_book", {
       p_book: b.id, p_title: f.title, p_author: f.author, p_genre: f.genre, p_condition: f.condition, p_cover_url: f.cover, p_description: f.description,
     });
+    if (error) { setBusy(false); return setMsg({ ok: false, t: error.message }); }
+    if (owner.id !== b.owner_id) {
+      const { error: e2 } = await createClient().rpc("admin_set_book_owner", { p_book: b.id, p_owner: owner.id });
+      if (e2) { setBusy(false); return setMsg({ ok: false, t: `Datos guardados, pero no se cambió el donante: ${e2.message}` }); }
+    }
     setBusy(false);
-    if (error) return setMsg({ ok: false, t: error.message });
-    setMode("view"); setMsg({ ok: true, t: "Cambios guardados." });
+    setMode("view"); setMsg({ ok: true, t: owner.id !== b.owner_id ? `Cambios guardados. Nuevo donante: ${owner.name}.` : "Cambios guardados." });
     router.refresh();
   }
 
@@ -93,7 +111,7 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
         </div>
       )}
 
-      {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(blob) => { setEditing(null); upload(blob); }} />}
+      {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(blob) => { setEditing(null); upload(blob, true); }} />}
       {mode === "edit" && (
         <form className="stack" onSubmit={save}>
           <div className="grid2">
@@ -102,6 +120,10 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
             <label>Género<select value={f.genre} onChange={set("genre")}>{GENRES.map((g) => <option key={g}>{g}</option>)}</select></label>
             <label>Estado del libro<select value={f.condition} onChange={set("condition")}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select></label>
           </div>
+          {canChangeOwner
+            ? <OwnerPicker value={owner} onChange={setOwner} />
+            : <span className="muted" style={{ fontSize: 13 }}>El donante no se puede cambiar porque el libro está {b.status === "reservado" ? "reservado" : "entregado"}.</span>}
+          {owner.id !== b.owner_id && <p className="note" style={{ margin: 0 }}>Al guardar, el donante pasará a ser <b>{owner.name}</b> y el recojo será en su dirección principal. <button type="button" className="linkbtn" onClick={() => setOwner(startOwner)}>Deshacer</button></p>}
           <label>Portada (enlace)
             <input type="url" value={f.cover} onChange={set("cover")} placeholder="https://… (vacío = sin portada)" />
           </label>
@@ -115,7 +137,7 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
           <label>Reseña<textarea rows={5} maxLength={2000} value={f.description} onChange={set("description")} placeholder="Vacío = se buscará una automáticamente" /></label>
           <div className="row" style={{ gap: 8 }}>
             <button className="btn sm" disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</button>
-            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { setMode("view"); setF({ title: b.title, author: b.author, genre: b.genre, condition: b.condition, cover: b.cover_url ?? "", description: b.description ?? "" }); setMsg(null); }}>Cancelar</button>
+            <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { setMode("view"); setOwner(startOwner); setF({ title: b.title, author: b.author, genre: b.genre, condition: b.condition, cover: b.cover_url ?? "", description: b.description ?? "" }); setMsg(null); }}>Cancelar</button>
           </div>
         </form>
       )}
