@@ -324,3 +324,7 @@ tfoot th,tfoot td{border-bottom:0;border-top:2px solid var(--line);background:va
 .scan-hit span{display:flex;flex-direction:column;min-width:0}
 .scan-hit b{font-size:14px;overflow-wrap:anywhere}
 .scan-hit small{color:var(--muted);font-size:12px}
+.cover-editor{width:min(620px,calc(100vw - 16px))}
+.ce-stage{position:relative;width:100%;height:min(56vh,440px);background:#111827;border-radius:12px;overflow:hidden}
+.ce-zoom{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
+.ce-zoom input{flex:1;accent-color:var(--accent)}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { extFor, optimizeImage } from "@/lib/image";
 import BookCover from "@/components/BookCover";
+import CoverEditor from "@/components/CoverEditor";
 import GenreTag from "@/components/GenreTag";
 import { CONDITIONS, GENRES, fmtD } from "@/lib/constants";
 import { bookKey, bookPath } from "@/lib/share";
@@ -24,13 +25,15 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
-  async function upload(file?: File) {
+  const [editing, setEditing] = useState<string | null>(null);
+
+  async function upload(file?: File | Blob) {
     if (!file) return;
     if (!file.type.startsWith("image/")) return setMsg({ ok: false, t: "La portada debe ser una imagen." });
     if (file.size > 20 * 1024 * 1024) return setMsg({ ok: false, t: "La imagen debe pesar menos de 20 MB." });
     setBusy(true); setMsg(null);
     const sb = createClient();
-    const body = await optimizeImage(file, { maxSide: 1200, quality: 0.82 });
+    const body = file instanceof File ? await optimizeImage(file, { maxSide: 1200, quality: 0.82 }) : file;
     const path = `${adminId}/admin-${b.id}-${Date.now()}.${extFor(body)}`;
     const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setBusy(false);
@@ -90,6 +93,7 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
         </div>
       )}
 
+      {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(blob) => { setEditing(null); upload(blob); }} />}
       {mode === "edit" && (
         <form className="stack" onSubmit={save}>
           <div className="grid2">
@@ -105,6 +109,7 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
             <label className="btn sm ghost" style={{ cursor: "pointer" }}>{busy ? "Subiendo…" : "Subir otra foto"}
               <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
+            {f.cover && <button type="button" className="btn sm ghost" onClick={() => setEditing(f.cover)}>✂️ Recortar o girar</button>}
             {f.cover && <button type="button" className="btn sm ghost" onClick={() => setF({ ...f, cover: "" })}>Quitar portada</button>}
           </div>
           <label>Reseña<textarea rows={5} maxLength={2000} value={f.description} onChange={set("description")} placeholder="Vacío = se buscará una automáticamente" /></label>

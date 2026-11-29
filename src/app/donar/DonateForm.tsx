@@ -8,6 +8,7 @@ import BookCover from "@/components/BookCover";
 import AddressSelect from "@/components/AddressSelect";
 import ShareButtons from "@/components/ShareButtons";
 import CoverScan, { type ScanPick } from "./CoverScan";
+import CoverEditor from "@/components/CoverEditor";
 import { bookKey, bookShareUrl } from "@/lib/share";
 import type { Address } from "@/lib/constants";
 
@@ -28,6 +29,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   // Desde la lista de deseos llega con portada: se usa tal cual (se puede cambiar)
   const [cover, setCover] = useState<CoverChoice | null>(initial?.cover ? { kind: "url", url: initial.cover } : null);
   const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);   // URL de la foto que se está recortando
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -196,6 +198,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
         </div>
       )}
       <CoverScan onPick={onScan} />
+      {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(b) => { setEditing(null); scanned.current = true; upload(b); }} />}
       <div className="grid2">
         <label className="ac">Título<input id="title" required maxLength={160} autoComplete="off" role="combobox" aria-expanded={sugOpen && sugs.length > 0} aria-controls="title-sugs" aria-invalid={!!titleErr} value={title}
             onChange={(e) => { typedTitle.current = true; setTitle(e.target.value); setDone(""); }}
@@ -223,6 +226,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           <div style={{ width: 96, flex: "none" }}><BookCover title={title || "Sin título"} author={author} url={coverUrl} /></div>
           <div className="stack" style={{ gap: 8 }}>
             <b>{cover.kind === "none" ? "Se publicará sin portada" : "Portada confirmada"}</b>
+            {cover.kind === "upload" && <button type="button" className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => setEditing(cover.url)}>✂️ Recortar o girar foto</button>}
             <button type="button" className="linkbtn" onClick={() => { scanned.current = false; lastQuery.current = ""; setCover(null); search(); }}>Cambiar portada</button>
           </div>
         </div>
