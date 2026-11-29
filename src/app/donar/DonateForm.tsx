@@ -183,6 +183,9 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   }
 
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
+  // Con foto propia (o subiéndose) no se muestran sugerencias de libros
+  const ownPhoto = uploading || cover?.kind === "upload" || scanned.current;
+  const showSugs = !ownPhoto && sugOpen && sugs.length > 0;
 
   return (
     <form className="stack" onSubmit={submit}>
@@ -195,11 +198,11 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
       <CoverScan onPhoto={onPhoto} busy={uploading} />
       {editing && <CoverEditor src={editing} onClose={() => setEditing(null)} onDone={(b) => { setEditing(null); scanned.current = true; upload(b); }} />}
       <div className="grid2">
-        <label className="ac">Título<input id="title" required maxLength={160} autoComplete="off" role="combobox" aria-expanded={sugOpen && sugs.length > 0} aria-controls="title-sugs" aria-invalid={!!titleErr} value={title}
+        <label className="ac">Título<input id="title" name="book-title" required maxLength={160} autoComplete="off" role="combobox" aria-expanded={showSugs} aria-controls="title-sugs" aria-invalid={!!titleErr} value={title}
             onChange={(e) => { typedTitle.current = true; setTitle(e.target.value); setDone(""); }}
-            onKeyDown={onTitleKey} onFocus={() => sugs.length && setSugOpen(true)}
+            onKeyDown={(e) => { if (!ownPhoto) onTitleKey(e); }} onFocus={() => !ownPhoto && sugs.length && setSugOpen(true)}
             onBlur={() => { setSugOpen(false); search(); }} />
-          {sugOpen && sugs.length > 0 && (
+          {showSugs && (
             <ul className="ac-list" id="title-sugs" role="listbox">
               {sugs.map((s, i) => (
                 <li key={s.url} role="option" aria-selected={i === sugIdx} onMouseDown={(e) => { e.preventDefault(); chooseSuggestion(s); }} onMouseEnter={() => setSugIdx(i)}>
@@ -211,7 +214,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
             </ul>
           )}
           {titleErr && <span className="error">El título {titleErr}.</span>}</label>
-        <label>Autor<input id="author" required maxLength={120} aria-invalid={!!authorErr} value={author} onChange={(e) => setAuthor(e.target.value)} onBlur={search} />
+        <label>Autor<input id="author" name="book-author" required maxLength={120} autoComplete="off" aria-invalid={!!authorErr} value={author} onChange={(e) => setAuthor(e.target.value)} onBlur={search} />
           {authorErr && <span className="error">El autor {authorErr}.</span>}</label>
       </div>
 
