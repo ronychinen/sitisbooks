@@ -63,8 +63,12 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   const titleErr = title.trim() ? contactViolation(title) : null;
   const authorErr = author.trim() ? contactViolation(author) : null;
 
+  // Si la portada vino del escaneo (foto del usuario o libro identificado), no se vuelve a preguntar
+  const scanned = useRef(false);
+
   async function search() {
     if (titleErr || authorErr) return;
+    if (scanned.current) return;
     const key = `${title.trim()}|${author.trim()}`;
     if (title.trim().length < 2 || key === lastQuery.current) return;
     lastQuery.current = key;
@@ -105,7 +109,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   function chooseSuggestion(s: Candidate) {
     const t = contactViolation(s.title) ? title.trim() : s.title.trim().slice(0, 160);
     const a = s.author && !contactViolation(s.author) ? s.author.trim().slice(0, 120) : author.trim();
-    typedTitle.current = false; sugReq.current++;
+    typedTitle.current = false; sugReq.current++; scanned.current = false;
     setSugOpen(false); setSugs([]);
     setTitle(t); setAuthor(a); setDone("");
     lastQuery.current = `${t}|${a}`;
@@ -141,7 +145,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     const path = `${user!.id}/${crypto.randomUUID()}.${extFor(body)}`;
     const { error } = await supabase.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setUploading(false);
-    if (error) { setError("No pudimos subir la foto. Inténtalo de nuevo."); return; }
+    if (error) { scanned.current = false; setError("No pudimos subir la foto. Inténtalo de nuevo."); return; }
     const { data } = supabase.storage.from("portadas").getPublicUrl(path);
     setCover({ kind: "upload", url: data.publicUrl });
   }
@@ -161,7 +165,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     if (error) { setError(error.message || "No pudimos publicar el libro. Inténtalo de nuevo."); return; }
     setDone(title); setDoneKey(bookKey(title, author));
     setTitle(""); setAuthor(""); setGenre(""); setCondition("");
-    setCandidates(null); setPicked(null); setCover(null); lastQuery.current = "";
+    setCandidates(null); setPicked(null); setCover(null); lastQuery.current = ""; scanned.current = false;
     setSummary(""); setSummaryState("idle"); summaryEdited.current = false; summaryFor.current = "";
     typedTitle.current = false; setSugs([]); setSugOpen(false);
     router.refresh();
@@ -176,9 +180,9 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     lastQuery.current = `${t}|${a}`;
     summaryEdited.current = false; summaryFor.current = "";
     setCandidates(null); setPicked(null);
-    if (p.cover) setCover({ kind: "url", url: p.cover });
-    else if (p.photo) upload(p.photo);
-    else setCover(null);
+    if (p.cover) { scanned.current = true; setCover({ kind: "url", url: p.cover }); }
+    else if (p.photo) { scanned.current = true; upload(p.photo); }
+    else { scanned.current = false; setCover(null); }
   }
 
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
@@ -219,7 +223,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           <div style={{ width: 96, flex: "none" }}><BookCover title={title || "Sin título"} author={author} url={coverUrl} /></div>
           <div className="stack" style={{ gap: 8 }}>
             <b>{cover.kind === "none" ? "Se publicará sin portada" : "Portada confirmada"}</b>
-            <button type="button" className="linkbtn" onClick={() => setCover(null)}>Cambiar portada</button>
+            <button type="button" className="linkbtn" onClick={() => { scanned.current = false; lastQuery.current = ""; setCover(null); search(); }}>Cambiar portada</button>
           </div>
         </div>
       ) : null}
@@ -232,7 +236,9 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           {summaryState === "none" && !summary && <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>No encontramos una reseña para este libro. Puedes escribir una corta.</span>}
         </label>
       )}
-      {cover ? null : searching ? (
+      {cover ? null : uploading ? (
+        <p className="muted">Subiendo tu foto de portada…</p>
+      ) : searching ? (
         <p className="muted">Buscando portadas…</p>
       ) : candidates ? (
         <div className="stack" style={{ gap: 10 }}>

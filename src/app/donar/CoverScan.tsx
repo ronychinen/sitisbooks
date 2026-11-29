@@ -89,7 +89,7 @@ export default function CoverScan({ onPick }: { onPick: (p: ScanPick) => void })
                 </div>
                 <div className="row" style={{ gap: 10 }}>
                   <button type="button" className="linkbtn" onClick={() => pick(hits[0], true)}>Es el primero, pero usar mi foto como portada</button>
-                  <button type="button" className="linkbtn" onClick={() => { onPick({ title: guess, author: "", cover: null, photo: null }); reset(); }}>Ninguno, lo escribo yo</button>
+                  <button type="button" className="linkbtn" onClick={() => { onPick({ title: guess, author: "", cover: null, photo }); reset(); }}>Ninguno: uso mi foto y escribo los datos</button>
                 </div>
               </>
             ) : (
