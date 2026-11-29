@@ -82,7 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
         <div className="bento">
           <div className="b-dark">
             <span className="b-k">01 · Publica</span>
-            <div><b>Escribe el título y elegimos la portada por ti.</b><p>Sin fotos ni descripciones largas: en menos de un minuto tu libro está en el catálogo.</p></div>
+            <div><b>Sube la foto de la portada e ingresa el título y autor, o escribe el título y elegimos la portada por ti.</b><p>Sin descripciones largas: en menos de un minuto tu libro está en el catálogo.</p></div>
           </div>
           <div className="b-card">
             <span className="b-k">02 · Gana</span>
