@@ -7,7 +7,8 @@ type Hit = { title: string; author: string; url: string | null; year?: string };
 
 /** Foto de la portada → lectura del texto (OCR en el navegador) → libros que coinciden. */
 export default function CoverScan({ onPick }: { onPick: (p: ScanPick) => void }) {
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);     // cámara
+  const gallery = useRef<HTMLInputElement>(null);   // galería de fotos
   const [state, setState] = useState<"idle" | "reading" | "searching" | "results" | "error">("idle");
   const [progress, setProgress] = useState(0);
   const [preview, setPreview] = useState("");
@@ -49,18 +50,22 @@ export default function CoverScan({ onPick }: { onPick: (p: ScanPick) => void })
   }
 
   const pick = (h: Hit, usePhoto = false) => { onPick({ title: h.title, author: h.author, cover: usePhoto ? null : h.url, photo: usePhoto || !h.url ? photo : null }); reset(); };
-  function reset() { setState("idle"); setHits([]); setMsg(""); if (input.current) input.current.value = ""; }
+  function reset() { setState("idle"); setHits([]); setMsg(""); if (input.current) input.current.value = ""; if (gallery.current) gallery.current.value = ""; }
 
   return (
     <div className="scan panel stack" style={{ gap: 12 }}>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scan(e.target.files?.[0])} />
+      <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => scan(e.target.files?.[0])} />
       {state === "idle" || state === "error" ? (
         <div className="row between" style={{ gap: 12 }}>
           <div className="stack" style={{ gap: 2, flex: "1 1 220px" }}>
             <b>📷 Escanea la portada</b>
-            <span className="muted" style={{ fontSize: 13 }}>Toma una foto de la portada y completamos el título, el autor y la portada por ti.</span>
+            <span className="muted" style={{ fontSize: 13 }}>Toma una foto de la portada o súbela desde tu galería, y completamos el título, el autor y la portada por ti.</span>
           </div>
-          <button type="button" className="btn" onClick={() => input.current?.click()}>Tomar foto</button>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn" onClick={() => input.current?.click()}>Tomar foto</button>
+            <button type="button" className="btn ghost" onClick={() => gallery.current?.click()}>Subir de la galería</button>
+          </div>
           {msg && <p className="error" style={{ margin: 0, flexBasis: "100%" }}>{msg}</p>}
         </div>
       ) : (
@@ -94,6 +99,7 @@ export default function CoverScan({ onPick }: { onPick: (p: ScanPick) => void })
                 <div className="row" style={{ gap: 8 }}>
                   <button type="button" className="btn sm" onClick={() => { onPick({ title: guess, author: "", cover: null, photo }); reset(); }}>Usar el texto y mi foto</button>
                   <button type="button" className="btn sm ghost" onClick={() => { reset(); input.current?.click(); }}>Tomar otra foto</button>
+                  <button type="button" className="btn sm ghost" onClick={() => { reset(); gallery.current?.click(); }}>Elegir de la galería</button>
                 </div>
               </>
             ))}
