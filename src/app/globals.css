@@ -340,3 +340,6 @@ tfoot th,tfoot td{border-bottom:0;border-top:2px solid var(--line);background:va
 .cond-note{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
 .cond-note b{color:var(--ink)}
 @media (max-width:640px){.book .push{align-self:stretch;width:100%;justify-content:center;text-align:center;box-sizing:border-box}}
+.ig-post{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.ig-preview{width:216px;height:270px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--bg);flex:none}
+@media (max-width:560px){.ig-preview{width:100%;height:auto;aspect-ratio:4/5}}

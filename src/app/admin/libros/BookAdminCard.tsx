@@ -7,19 +7,20 @@ import { extFor, optimizeImage } from "@/lib/image";
 import BookCover from "@/components/BookCover";
 import CoverEditor from "@/components/CoverEditor";
 import OwnerPicker, { type Owner } from "./OwnerPicker";
+import InstagramPost from "./InstagramPost";
 import GenreTag from "@/components/GenreTag";
 import { CONDITIONS, CONDITION_INFO, GENRES, fmtD } from "@/lib/constants";
 import { bookKey, bookPath } from "@/lib/share";
 
 export type AdminBook = {
   id: string; title: string; author: string; cover_url: string | null; genre: string; condition: string; status: string;
-  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number; views?: number; views_7d?: number;
+  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number; views?: number; views_7d?: number; ig_posted_at?: string | null; ig_permalink?: string | null;
 };
 const LABEL: Record<string, string> = { disponible: "Disponible", reservado: "Reservado", entregado: "Entregado", retirado: "Retirado" };
 
 export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: string }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "remove" | "ig">("view");
   const [f, setF] = useState({ title: b.title, author: b.author, genre: b.genre, condition: b.condition, cover: b.cover_url ?? "", description: b.description ?? "" });
   const [reason, setReason] = useState("");
   const startOwner: Owner = { id: b.owner_id, name: b.owner_name, email: b.owner_email };
@@ -108,6 +109,9 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
           <button type="button" className="btn sm ghost" onClick={() => { setMode("edit"); setMsg(null); }}>Editar</button>
           {b.status === "disponible" && <button type="button" className="btn sm ghost" style={{ color: "var(--bad)" }} onClick={() => { setMode("remove"); setMsg(null); }}>Retirar del catálogo</button>}
           {b.status === "disponible" && <Link className="btn sm ghost" href={bookPath(bookKey(b.title, b.author))} target="_blank">Ver página ↗</Link>}
+          {b.status === "disponible" && (b.ig_posted_at
+            ? <a className="btn sm ghost" href={b.ig_permalink ?? "#"} target="_blank" rel="noopener noreferrer">✓ En Instagram ↗</a>
+            : <button type="button" className="btn sm ghost" onClick={() => { setMode("ig"); setMsg(null); }}>📸 Publicar en Instagram</button>)}
         </div>
       )}
 
@@ -143,6 +147,7 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
         </form>
       )}
 
+      {mode === "ig" && <InstagramPost b={b} onClose={() => setMode("view")} />}
       {mode === "remove" && (
         <div className="stack" style={{ gap: 8 }}>
           <label>Motivo (se le envía al donante por correo, opcional)

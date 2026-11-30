@@ -15,7 +15,8 @@
     "next": "15.5.28",
     "react": "19.1.10",
     "react-dom": "19.1.10",
-    "react-easy-crop": "^6.2.5"
+    "react-easy-crop": "^6.2.5",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/google.maps": "^3.67.0",
