@@ -339,3 +339,4 @@ tfoot th,tfoot td{border-bottom:0;border-top:2px solid var(--line);background:va
 .cond-opt small{font-size:12.5px;color:var(--muted);line-height:1.4}
 .cond-note{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
 .cond-note b{color:var(--ink)}
+@media (max-width:640px){.book .push{align-self:stretch;width:100%;justify-content:center;text-align:center;box-sizing:border-box}}
