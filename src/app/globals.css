@@ -355,3 +355,17 @@ tfoot th,tfoot td{border-bottom:0;border-top:2px solid var(--line);background:va
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body > main{flex:1 0 auto;width:100%;box-sizing:border-box}
 footer.foot{flex-shrink:0}
+.blist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.blist > .panel{border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--bg)}
+.brow{display:grid;grid-template-columns:36px minmax(0,2.4fr) 110px 120px 64px minmax(0,1fr) 92px 150px;gap:12px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer}
+.blist > :last-child{border-bottom:0}
+.brow:hover{background:var(--bg)}
+.brow.bh{cursor:default;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;background:var(--bg);padding-block:10px}
+.brow .bc{width:36px}
+.brow .bt{display:flex;flex-direction:column;min-width:0}
+.brow .bt b,.brow .bt span,.brow .bd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .bt span{font-size:12.5px}
+.brow .bv{font-family:var(--f-mono),monospace;font-size:12.5px;text-align:right}
+.brow .bs{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.brow .bs > span:not(.chip){font-size:10.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+@media (max-width:1000px){.brow{grid-template-columns:36px minmax(0,1fr) 56px 120px}.brow .bg,.brow .bcond,.brow .bd,.brow .bf{display:none}}

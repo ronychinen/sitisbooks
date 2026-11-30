@@ -18,8 +18,9 @@ export type AdminBook = {
 };
 const LABEL: Record<string, string> = { disponible: "Disponible", reservado: "Reservado", entregado: "Entregado", retirado: "Retirado" };
 
-export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: string }) {
+export default function BookAdminCard({ b, adminId, compact = false }: { b: AdminBook; adminId: string; compact?: boolean }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"view" | "edit" | "remove" | "ig">("view");
   const [f, setF] = useState({ title: b.title, author: b.author, genre: b.genre, condition: b.condition, cover: b.cover_url ?? "", description: b.description ?? "" });
   const [reason, setReason] = useState("");
@@ -82,8 +83,25 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
     router.refresh();
   }
 
+  if (compact && !open) {
+    const v = b.views ?? 0;
+    return (
+      <div className="brow" role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter") setOpen(true); }} title="Abrir para editar o publicar">
+        <div className="bc"><BookCover title={b.title} author={b.author} url={b.cover_url} /></div>
+        <div className="bt"><b>{b.title}</b><span className="muted">{b.author}</span></div>
+        <span className="bg"><GenreTag genre={b.genre} /></span>
+        <span className="bcond muted">{b.condition}</span>
+        <span className="bv" title={`${v} visitas · ${b.views_7d ?? 0} esta semana`}>{v}{b.views_7d ? <span className="muted"> ({b.views_7d})</span> : null}</span>
+        <span className="bd muted" title={b.owner_email ?? ""}>{b.owner_name || "—"}</span>
+        <span className="bf muted">{fmtD(b.created_at)}</span>
+        <span className="bs">{b.ig_posted_at && <span title="Publicado en Instagram">IG</span>}{b.fb_posted_at && <span title="Publicado en Facebook">FB</span>}<span className={`chip s-${b.status}`}>{LABEL[b.status] ?? b.status}</span></span>
+      </div>
+    );
+  }
+
   return (
     <div className="panel stack" style={{ gap: 12 }}>
+      {compact && <button type="button" className="linkbtn" style={{ alignSelf: "flex-end", fontSize: 13 }} onClick={() => { setOpen(false); setMode("view"); setMsg(null); }}>Cerrar ✕</button>}
       <div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap", gap: 14 }}>
         <div style={{ width: 64, flex: "none" }}><BookCover title={f.title} author={f.author} url={mode === "edit" ? f.cover || null : b.cover_url} /></div>
         <div className="stack" style={{ gap: 4, minWidth: 0, flex: 1 }}>
