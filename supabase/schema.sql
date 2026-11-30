@@ -1123,12 +1123,14 @@ drop function if exists public.admin_list_books(text, text);
 alter table public.books add column if not exists ig_posted_at timestamptz;
 alter table public.books add column if not exists ig_media_id text;
 alter table public.books add column if not exists ig_permalink text;
+alter table public.books add column if not exists fb_posted_at timestamptz;
+alter table public.books add column if not exists fb_permalink text;
 
 -- v23: administrador de libros (corregir datos, portada, reseña o retirar)
 create or replace function public.admin_list_books(p_q text default null, p_status text default null)
 returns table (id uuid, title text, author text, cover_url text, genre text, condition text, status text, description text,
                created_at timestamptz, owner_id uuid, owner_name text, owner_email text, requests int, views int, views_7d int,
-               ig_posted_at timestamptz, ig_permalink text)
+               ig_posted_at timestamptz, ig_permalink text, fb_posted_at timestamptz, fb_permalink text)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Solo admin'; end if;
@@ -1139,7 +1141,7 @@ begin
            coalesce((select sum(v.views)::int from public.book_views v where v.book_key = public.book_key(b.title, b.author)), 0),
            coalesce((select sum(v.views)::int from public.book_views v where v.book_key = public.book_key(b.title, b.author)
                       and v.day > (now() at time zone 'America/Lima')::date - 7), 0),
-           b.ig_posted_at, b.ig_permalink
+           b.ig_posted_at, b.ig_permalink, b.fb_posted_at, b.fb_permalink
     from public.books b join public.profiles p on p.id = b.owner_id
     where (p_status is null or b.status = p_status)
       and (coalesce(trim(p_q),'') = '' or public.book_key(b.title, b.author) like '%' || replace(public.book_key(p_q, ''), '|', '') || '%'
@@ -1253,6 +1255,42 @@ begin
   update public.books set ig_posted_at = now(), ig_media_id = left(p_media_id, 60), ig_permalink = left(p_permalink, 300) where id = p_book;
 end $$;
 
+-- v28: credenciales de la página de Facebook (token de página cifrado en Vault)
+alter table public.settings add column if not exists fb_page_id text;
+alter table public.settings add column if not exists fb_token_updated_at timestamptz;
+
+create or replace function public.admin_set_facebook(p_page_id text, p_token text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  if p_page_id is not null then
+    if trim(p_page_id) !~ '^[0-9]{5,30}$' then raise exception 'El ID de la página debe ser solo números'; end if;
+    update public.settings set fb_page_id = trim(p_page_id) where id = 1;
+  end if;
+  if nullif(trim(coalesce(p_token,'')),'') is not null then
+    select id into v_id from vault.secrets where name = 'facebook_page_token';
+    if v_id is null then perform vault.create_secret(trim(p_token), 'facebook_page_token');
+    else perform vault.update_secret(v_id, trim(p_token)); end if;
+    update public.settings set fb_token_updated_at = now() where id = 1;
+  end if;
+end $$;
+
+create or replace function public.admin_facebook_creds() returns table (page_id text, token text, updated_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  return query select s.fb_page_id, (select decrypted_secret from vault.decrypted_secrets where name = 'facebook_page_token' limit 1), s.fb_token_updated_at
+    from public.settings s where s.id = 1;
+end $$;
+
+create or replace function public.admin_mark_fb_posted(p_book uuid, p_permalink text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Solo admin'; end if;
+  update public.books set fb_posted_at = now(), fb_permalink = left(p_permalink, 300) where id = p_book;
+end $$;
+
 -- ---------- Storage ----------
 insert into storage.buckets (id, name, public) values ('comprobantes','comprobantes', false) on conflict (id) do nothing;
 insert into storage.buckets (id, name, public) values ('portadas','portadas', true) on conflict (id) do nothing;
@@ -1316,7 +1354,7 @@ grant execute on function public.save_profile, public.publish_book, public.withd
   public.submit_payment, public.cancel_my_request, public.admin_review_payment, public.admin_update_request,
   public.admin_set_credits, public.update_contact, public.save_address, public.delete_address,
   public.buy_credits, public.admin_review_credit_purchase, public.quote_delivery,
-  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book, public.admin_set_book_owner, public.admin_set_instagram, public.admin_instagram_creds, public.admin_mark_ig_posted to authenticated;
+  public.accept_terms, public.admin_set_ban, public.set_avatar, public.add_wish, public.remove_wish, public.submit_nps, public.claim_referral, public.my_referrals, public.track_activity, public.admin_list_books, public.admin_update_book, public.admin_remove_book, public.admin_set_book_owner, public.admin_set_instagram, public.admin_instagram_creds, public.admin_mark_ig_posted, public.admin_set_facebook, public.admin_facebook_creds, public.admin_mark_fb_posted to authenticated;
 grant execute on function public.track_book_view(text) to anon, authenticated;
 
 -- ---------- Permisos de tablas (proyectos Supabase desde mayo 2026 no exponen tablas por defecto) ----------

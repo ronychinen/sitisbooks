@@ -20,12 +20,15 @@ function buildCaption(b: AdminBook, review: string) {
   ].filter((l) => l !== null).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
-/** Vista previa y publicación de un libro en el Instagram de Sitisbooks. */
+/** Vista previa y publicación de un libro en Instagram y/o Facebook de Sitisbooks. */
 export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: () => void }) {
   const router = useRouter();
   const [caption, setCaption] = useState(buildCaption(b, b.description ?? ""));
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; t: string; link?: string } | null>(null);
+  const [ig, setIg] = useState(!b.ig_posted_at);
+  const [fb, setFb] = useState(!b.fb_posted_at);
+  const [results, setResults] = useState<{ net: string; ok: boolean; t: string; link?: string }[]>([]);
+  const done = results.length > 0 && results.every((r) => r.ok);
   const preview = `/api/ig-image/${b.id}.jpg?v=${Date.now() >> 16}`;
 
   // Sin reseña guardada: se busca una para el texto
@@ -36,13 +39,17 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
   }, [b]);
 
   async function publish() {
-    setBusy(true); setMsg(null);
-    const r = await fetch("/api/admin/instagram", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId: b.id, caption }) });
-    const j = await r.json().catch(() => ({}));
+    setBusy(true); setResults([]);
+    const out: typeof results = [];
+    for (const [net, on, url] of [["Instagram", ig, "/api/admin/instagram"], ["Facebook", fb, "/api/admin/facebook"]] as const) {
+      if (!on) continue;
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId: b.id, caption }) });
+      const j = await r.json().catch(() => ({}));
+      out.push(r.ok && j.ok ? { net, ok: true, t: "publicado", link: j.permalink ?? undefined } : { net, ok: false, t: j.error || "no se pudo publicar" });
+      setResults([...out]);
+    }
     setBusy(false);
-    if (!r.ok || !j.ok) return setMsg({ ok: false, t: j.error || "No se pudo publicar." });
-    setMsg({ ok: true, t: "¡Publicado en Instagram!", link: j.permalink ?? undefined });
-    router.refresh();
+    if (out.some((x) => x.ok)) router.refresh();
   }
 
   return (
@@ -53,10 +60,16 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
         <label>Texto del post <span className="muted" style={{ fontWeight: 400 }}>({caption.length}/2200)</span>
           <textarea rows={12} maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} />
         </label>
-        {msg && <p className={msg.ok ? "note" : "error"} style={{ margin: 0 }}>{msg.t} {msg.link && <a href={msg.link} target="_blank" rel="noopener noreferrer">Ver post ↗</a>}</p>}
+        <div className="row" style={{ gap: 14 }}>
+          <label className="check"><input type="checkbox" checked={ig} onChange={(e) => setIg(e.target.checked)} /> Instagram{b.ig_posted_at ? " (ya publicado)" : ""}</label>
+          <label className="check"><input type="checkbox" checked={fb} onChange={(e) => setFb(e.target.checked)} /> Facebook{b.fb_posted_at ? " (ya publicado)" : ""}</label>
+        </div>
+        {results.map((r) => (
+          <p key={r.net} className={r.ok ? "note" : "error"} style={{ margin: 0 }}>{r.net}: {r.t}. {r.link && <a href={r.link} target="_blank" rel="noopener noreferrer">Ver post ↗</a>}</p>
+        ))}
         <div className="row" style={{ gap: 8 }}>
-          {!msg?.ok && <button type="button" className="btn sm" disabled={busy} onClick={publish}>{busy ? "Publicando… (hasta 30 s)" : "Publicar en Instagram"}</button>}
-          <button type="button" className="btn sm ghost" disabled={busy} onClick={onClose}>{msg?.ok ? "Cerrar" : "Cancelar"}</button>
+          {!done && <button type="button" className="btn sm" disabled={busy || (!ig && !fb)} onClick={publish}>{busy ? "Publicando… (hasta 30 s)" : "Publicar"}</button>}
+          <button type="button" className="btn sm ghost" disabled={busy} onClick={onClose}>{done ? "Cerrar" : "Cancelar"}</button>
         </div>
       </div>
     </div>

@@ -14,7 +14,7 @@ import { bookKey, bookPath } from "@/lib/share";
 
 export type AdminBook = {
   id: string; title: string; author: string; cover_url: string | null; genre: string; condition: string; status: string;
-  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number; views?: number; views_7d?: number; ig_posted_at?: string | null; ig_permalink?: string | null;
+  description: string | null; created_at: string; owner_id: string; owner_name: string; owner_email: string | null; requests: number; views?: number; views_7d?: number; ig_posted_at?: string | null; ig_permalink?: string | null; fb_posted_at?: string | null; fb_permalink?: string | null;
 };
 const LABEL: Record<string, string> = { disponible: "Disponible", reservado: "Reservado", entregado: "Entregado", retirado: "Retirado" };
 
@@ -109,9 +109,9 @@ export default function BookAdminCard({ b, adminId }: { b: AdminBook; adminId: s
           <button type="button" className="btn sm ghost" onClick={() => { setMode("edit"); setMsg(null); }}>Editar</button>
           {b.status === "disponible" && <button type="button" className="btn sm ghost" style={{ color: "var(--bad)" }} onClick={() => { setMode("remove"); setMsg(null); }}>Retirar del catálogo</button>}
           {b.status === "disponible" && <Link className="btn sm ghost" href={bookPath(bookKey(b.title, b.author))} target="_blank">Ver página ↗</Link>}
-          {b.status === "disponible" && (b.ig_posted_at
-            ? <a className="btn sm ghost" href={b.ig_permalink ?? "#"} target="_blank" rel="noopener noreferrer">✓ En Instagram ↗</a>
-            : <button type="button" className="btn sm ghost" onClick={() => { setMode("ig"); setMsg(null); }}>📸 Publicar en Instagram</button>)}
+          {b.status === "disponible" && (!b.ig_posted_at || !b.fb_posted_at) && <button type="button" className="btn sm ghost" onClick={() => { setMode("ig"); setMsg(null); }}>📣 Publicar en redes</button>}
+          {b.ig_posted_at && <a className="btn sm ghost" href={b.ig_permalink ?? "#"} target="_blank" rel="noopener noreferrer">✓ Instagram ↗</a>}
+          {b.fb_posted_at && <a className="btn sm ghost" href={b.fb_permalink ?? "#"} target="_blank" rel="noopener noreferrer">✓ Facebook ↗</a>}
         </div>
       )}
 
