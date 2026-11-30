@@ -6,7 +6,8 @@ import { SITE_URL } from "@/lib/site";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const IG = "https://graph.instagram.com";
+// Token de Instagram Login (IGAA…) → graph.instagram.com; token de sistema de Meta (EAA…, no vence) → graph.facebook.com
+const hostFor = (token: string) => (token.startsWith("IG") ? "https://graph.instagram.com" : "https://graph.facebook.com");
 type Creds = { user_id: string | null; token: string | null; updated_at: string | null };
 
 async function creds() {
@@ -15,9 +16,9 @@ async function creds() {
   if (error) return { supabase, c: null, err: "Solo el admin puede usar Instagram." };
   const c = (Array.isArray(data) ? data[0] : data) as Creds | null;
   if (!c?.user_id || !c?.token) return { supabase, c: null, err: "Falta conectar Instagram en Tarifas y pagos (ID y token)." };
-  // El token dura 60 días: se renueva solo si tiene más de 20 días
-  if (c.updated_at && Date.now() - new Date(c.updated_at).getTime() > 20 * 86400000) {
-    const r = await fetch(`${IG}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(c.token)}`).then((x) => x.json()).catch(() => null);
+  // El token de Instagram Login dura 60 días: se renueva solo si tiene más de 20 días (el token de sistema no vence)
+  if (c.token.startsWith("IG") && c.updated_at && Date.now() - new Date(c.updated_at).getTime() > 20 * 86400000) {
+    const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(c.token)}`).then((x) => x.json()).catch(() => null);
     if (r?.access_token) { c.token = r.access_token; await supabase.rpc("admin_set_instagram", { p_user_id: null, p_token: r.access_token }); }
   }
   return { supabase, c, err: null };
@@ -29,7 +30,7 @@ const igErr = (j: { error?: { message?: string; error_user_msg?: string } }) => 
 export async function GET() {
   const { c, err } = await creds();
   if (!c) return NextResponse.json({ ok: false, error: err });
-  const j = await fetch(`${IG}/me?fields=user_id,username&access_token=${encodeURIComponent(c.token!)}`).then((x) => x.json()).catch(() => ({}));
+  const j = await fetch(`${hostFor(c.token!)}/${c.user_id}?fields=username&access_token=${encodeURIComponent(c.token!)}`).then((x) => x.json()).catch(() => ({}));
   if (!j?.username) return NextResponse.json({ ok: false, error: igErr(j) });
   return NextResponse.json({ ok: true, username: j.username, updated_at: c.updated_at });
 }
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
   const { supabase, c, err } = await creds();
   if (!c) return NextResponse.json({ error: err }, { status: 400 });
   const token = encodeURIComponent(c.token!);
+  const IG = hostFor(c.token!);
 
   // 1) Contenedor con la imagen (Instagram la descarga desde nuestra URL pública)
   const imageUrl = `${SITE_URL}/api/ig-image/${bookId}.jpg?v=${Date.now()}`;
