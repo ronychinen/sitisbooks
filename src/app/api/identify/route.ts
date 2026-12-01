@@ -5,8 +5,29 @@ import { GENRES } from "@/lib/constants";
 export const runtime = "nodejs";
 export const maxDuration = 20;
 
-// Modelos de visión de Gemini (nivel gratuito). Se prueba en orden si alguno no está disponible o llegó a su límite.
-const MODELS = (process.env.GEMINI_MODEL || "gemini-2.5-flash,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+// Modelos de visión de Gemini (nivel gratuito). Se consultan los disponibles para la clave y se prueban en orden.
+const FIXED = (process.env.GEMINI_MODEL || "").split(",").map((m) => m.trim()).filter(Boolean);
+let cache: { at: number; list: string[] } | null = null;
+
+async function models(key: string): Promise<string[]> {
+  if (FIXED.length) return FIXED;
+  if (cache && Date.now() - cache.at < 6 * 3600_000) return cache.list;
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const j = await r.json();
+      const ver = (n: string) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? "0");
+      const list: string[] = (j.models ?? [])
+        .filter((m: { name: string; supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes("generateContent"))
+        .map((m: { name: string }) => m.name.replace(/^models\//, ""))
+        .filter((n: string) => /^gemini-[\d.]+-flash/.test(n) && !/(image|tts|audio|live|thinking|exp)/.test(n))
+        // Primero estables (sin preview), luego la versión más nueva; "lite" antes (más cupo gratis)
+        .sort((a: string, b: string) => (+/preview/.test(a) - +/preview/.test(b)) || (ver(b) - ver(a)) || (+!/lite/.test(a) - +!/lite/.test(b)));
+      if (list.length) { cache = { at: Date.now(), list: list.slice(0, 4) }; return cache.list; }
+    } else console.error("identify list", r.status, (await r.text()).slice(0, 300));
+  } catch (e) { console.error("identify list", e); }
+  return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+}
 
 const PROMPT = `Eres un experto bibliotecario. La imagen debería ser la portada (o lomo) de un libro.
 Identifica el libro y responde SOLO en JSON con: title, author, genre, confidence.
@@ -55,7 +76,8 @@ export async function POST(req: NextRequest) {
     },
   };
 
-  for (const model of MODELS) {
+  const errors: string[] = [];
+  for (const model of await models(key)) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -63,7 +85,7 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(15000),
       });
-      if (!r.ok) { console.error("identify", model, r.status, (await r.text()).slice(0, 300)); continue; }
+      if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error("identify", model, r.status, t); errors.push(`${model}: ${r.status}`); continue; }
       const j = await r.json();
       const text: string = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
       const out = JSON.parse(text);
@@ -73,7 +95,14 @@ export async function POST(req: NextRequest) {
       const confidence = Math.max(0, Math.min(1, Number(out.confidence) || 0));
       if (!title || confidence < 0.4) return NextResponse.json({ found: false });
       return NextResponse.json({ found: true, title, author, genre, confidence });
-    } catch (e) { console.error("identify", model, e); }
+    } catch (e) { console.error("identify", model, e); errors.push(`${model}: error`); }
   }
-  return NextResponse.json({ found: false, error: "No disponible" }, { status: 502 });
+  return NextResponse.json({ found: false, error: "No disponible", detail: errors }, { status: 502 });
+}
+
+// Diagnóstico (sin datos sensibles): ¿hay clave y qué modelos se usarían?
+export async function GET() {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return NextResponse.json({ configured: false });
+  return NextResponse.json({ configured: true, models: await models(key) });
 }
