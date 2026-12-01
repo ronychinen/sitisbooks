@@ -697,6 +697,9 @@ end $$;
 create extension if not exists pg_net with schema extensions;
 alter table public.settings add column if not exists site_url text not null default 'https://sitisbooks.com';
 alter table public.settings add column if not exists mail_from text not null default 'sitisbooks@gmail.com';
+-- v29: remitente con dominio propio (autenticado en Brevo); las respuestas llegan al Gmail
+alter table public.settings add column if not exists mail_reply_to text not null default 'sitisbooks@gmail.com';
+update public.settings set mail_from = 'hola@sitisbooks.com' where mail_from = 'sitisbooks@gmail.com';
 
 create table if not exists public.email_log (
   id          bigint generated always as identity primary key,
@@ -802,6 +805,7 @@ begin
     headers := jsonb_build_object('api-key', v_key, 'content-type', 'application/json', 'accept', 'application/json'),
     body := jsonb_build_object(
       'sender', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_from),
+      'replyTo', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_reply_to),
       'to', jsonb_build_array(jsonb_build_object('email', p.email, 'name', trim(coalesce(p.first_name,'') || ' ' || coalesce(p.last_name,'')))),
       'subject', v_subject,
       'htmlContent', v_html)
@@ -864,6 +868,7 @@ begin
   end if;
   v_body := jsonb_build_object(
     'sender', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_from),
+      'replyTo', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_reply_to),
     'to', jsonb_build_array(jsonb_build_object('email', s.admin_email)),
     'subject', v_subject, 'htmlContent', v_html);
   if p_proof_url is not null then
@@ -929,6 +934,7 @@ begin
     headers := jsonb_build_object('api-key', v_key, 'content-type', 'application/json', 'accept', 'application/json'),
     body := jsonb_build_object(
       'sender', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_from),
+      'replyTo', jsonb_build_object('name', 'Sitisbooks', 'email', s.mail_reply_to),
       'to', jsonb_build_array(jsonb_build_object('email', p_to, 'name', coalesce(nullif(trim(p_name),''), p_to))),
       'subject', p_subject, 'htmlContent', p_html));
   insert into public.email_log (request_id, status, to_email, subject, queued) values (p_request, p_status, p_to, p_subject, true);
