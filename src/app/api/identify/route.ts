@@ -1,0 +1,79 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { GENRES } from "@/lib/constants";
+
+export const runtime = "nodejs";
+export const maxDuration = 20;
+
+// Modelos de visión de Gemini (nivel gratuito). Se prueba en orden si alguno no está disponible o llegó a su límite.
+const MODELS = (process.env.GEMINI_MODEL || "gemini-2.5-flash,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+
+const PROMPT = `Eres un experto bibliotecario. La imagen debería ser la portada (o lomo) de un libro.
+Identifica el libro y responde SOLO en JSON con: title, author, genre, confidence.
+- title: título tal como se publicó en español si la portada está en español (sin subtítulos largos, sin editorial).
+- author: nombre completo del autor o autores (separados por " y "). No incluyas prologuistas ni traductores.
+- genre: uno de esta lista exacta o cadena vacía: ${GENRES.join(", ")}.
+- confidence: número de 0 a 1.
+Si no es un libro o no puedes leerlo, responde {"title":"","author":"","genre":"","confidence":0}.`;
+
+// Límite simple por usuario (por instancia): 20 por hora
+const hits = new Map<string, number[]>();
+function allowed(id: string) {
+  const now = Date.now(), win = 3600_000;
+  const arr = (hits.get(id) ?? []).filter((t) => now - t < win);
+  if (arr.length >= 20) return false;
+  arr.push(now); hits.set(id, arr);
+  return true;
+}
+
+export async function POST(req: NextRequest) {
+  if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return NextResponse.json({ error: "IA no configurada" }, { status: 503 });
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
+  if (!allowed(user.id)) return NextResponse.json({ error: "Demasiados intentos. Escribe los datos a mano." }, { status: 429 });
+
+  const form = await req.formData().catch(() => null);
+  const file = form?.get("image");
+  if (!(file instanceof Blob) || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 4 * 1024 * 1024)
+    return NextResponse.json({ error: "Imagen no válida" }, { status: 400 });
+  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+
+  const body = {
+    contents: [{ parts: [{ inline_data: { mime_type: file.type, data } }, { text: PROMPT }] }],
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: { title: { type: "STRING" }, author: { type: "STRING" }, genre: { type: "STRING" }, confidence: { type: "NUMBER" } },
+        required: ["title", "author", "genre", "confidence"],
+      },
+    },
+  };
+
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!r.ok) { console.error("identify", model, r.status, (await r.text()).slice(0, 300)); continue; }
+      const j = await r.json();
+      const text: string = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+      const out = JSON.parse(text);
+      const title = String(out.title ?? "").trim().slice(0, 160);
+      const author = String(out.author ?? "").trim().slice(0, 120);
+      const genre = (GENRES as readonly string[]).includes(out.genre) ? out.genre : "";
+      const confidence = Math.max(0, Math.min(1, Number(out.confidence) || 0));
+      if (!title || confidence < 0.4) return NextResponse.json({ found: false });
+      return NextResponse.json({ found: true, title, author, genre, confidence });
+    } catch (e) { console.error("identify", model, e); }
+  }
+  return NextResponse.json({ found: false, error: "No disponible" }, { status: 502 });
+}

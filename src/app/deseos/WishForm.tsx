@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { contactViolation } from "@/lib/constants";
 import { extFor, optimizeImage } from "@/lib/image";
+import { identifyCover } from "@/lib/identify";
 import BookCover from "@/components/BookCover";
 import CoverEditor from "@/components/CoverEditor";
 
@@ -29,6 +30,19 @@ export default function WishForm({ full }: { full: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [ai, setAi] = useState<"" | "busy" | "ok" | "fail">("");
+  const fieldsRef = useRef({ title, author });
+  fieldsRef.current = { title, author };
+
+  async function identify(blob: Blob) {
+    setAi("busy");
+    const r = await identifyCover(blob);
+    if (!r) { setAi("fail"); return; }
+    const cur = fieldsRef.current;
+    if (!cur.title.trim()) setTitle(r.title);
+    if (!cur.author.trim() && r.author) setAuthor(r.author);
+    setAi("ok");
+  }
 
   function pick(f?: File) {
     if (!f) return;
@@ -45,6 +59,7 @@ export default function WishForm({ full }: { full: boolean }) {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) throw new Error();
       const body = await optimizeImage(blob, { maxSide: 1200, quality: 0.85, enhance: true });
+      identify(body);
       const path = `${user.id}/deseo-${crypto.randomUUID()}.${extFor(body)}`;
       const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
       if (error) throw error;
@@ -99,7 +114,7 @@ export default function WishForm({ full }: { full: boolean }) {
     const { error } = await createClient().rpc("add_wish", { p_title: title, p_author: author, p_cover_url: cover });
     setBusy(false);
     if (error) { setError(error.message); return; }
-    setTitle(""); setAuthor(""); setCover(null); setOwn(false); setCands(null); lastQuery.current = "";
+    setTitle(""); setAuthor(""); setCover(null); setOwn(false); setAi(""); setCands(null); lastQuery.current = "";
     router.refresh();
   }
 
@@ -167,6 +182,9 @@ export default function WishForm({ full }: { full: boolean }) {
         </button>
       )}
       {editing && <CoverEditor src={editing} onClose={() => { URL.revokeObjectURL(editing); setEditing(null); }} onDone={(b) => { URL.revokeObjectURL(editing); setEditing(null); upload(b); }} />}
+      {ai === "busy" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>✨ Identificando el libro con IA…</p>}
+      {ai === "ok" && <p className="note" style={{ margin: 0 }}>✨ Completamos el título y el autor con IA. Revisa que sean correctos.</p>}
+      {ai === "fail" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>No pudimos reconocer el libro. Escribe el título y el autor.</p>}
       {error && <p className="error">{error}</p>}
       <button className="btn" disabled={busy || uploading} style={{ alignSelf: "flex-start" }}>{busy ? "Agregando…" : "Agregar a mi lista"}</button>
     </form>

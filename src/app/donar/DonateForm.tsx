@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { extFor, optimizeImage } from "@/lib/image";
+import { identifyCover } from "@/lib/identify";
 import { CONDITIONS, CONDITION_INFO, GENRES, contactViolation } from "@/lib/constants";
 import BookCover from "@/components/BookCover";
 import AddressSelect from "@/components/AddressSelect";
@@ -67,6 +68,21 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
 
   // Si la portada vino del escaneo (foto del usuario o libro identificado), no se vuelve a preguntar
   const scanned = useRef(false);
+  const [ai, setAi] = useState<"" | "busy" | "ok" | "fail">("");
+  const fieldsRef = useRef({ title, author, genre });
+  fieldsRef.current = { title, author, genre };
+
+  // IA: identifica título, autor y género desde la foto; solo llena lo que esté vacío
+  async function identify(blob: Blob) {
+    setAi("busy");
+    const r = await identifyCover(blob);
+    if (!r) { setAi("fail"); return; }
+    const cur = fieldsRef.current;
+    if (!cur.title.trim()) setTitle(r.title);
+    if (!cur.author.trim() && r.author) setAuthor(r.author);
+    if (!cur.genre && r.genre) setGenre(r.genre);
+    setAi("ok");
+  }
 
   async function search() {
     if (titleErr || authorErr) return;
@@ -167,7 +183,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     setBusy(false);
     if (error) { setError(error.message || "No pudimos publicar el libro. Inténtalo de nuevo."); return; }
     setDone(title); setDoneKey(bookKey(title, author));
-    setTitle(""); setAuthor(""); setGenre(""); setCondition("");
+    setTitle(""); setAuthor(""); setGenre(""); setCondition(""); setAi("");
     setCandidates(null); setPicked(null); setCover(null); lastQuery.current = ""; scanned.current = false;
     setSummary(""); setSummaryState("idle"); summaryEdited.current = false; summaryFor.current = "";
     typedTitle.current = false; setSugs([]); setSugOpen(false);
@@ -180,6 +196,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     scanned.current = true; sugReq.current++; setSugs([]); setSugOpen(false);
     setCandidates(null); setPicked(null);
     upload(blob);
+    identify(blob);
   }
 
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
@@ -217,6 +234,9 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
         <label>Autor<input id="author" name="book-author" required maxLength={120} autoComplete="off" aria-invalid={!!authorErr} value={author} onChange={(e) => setAuthor(e.target.value)} onBlur={search} />
           {authorErr && <span className="error">El autor {authorErr}.</span>}</label>
       </div>
+      {ai === "busy" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>✨ Identificando el libro con IA…</p>}
+      {ai === "ok" && <p className="note" style={{ margin: 0 }}>✨ Completamos los datos con IA a partir de tu foto. Revisa que el título, el autor y el género sean correctos.</p>}
+      {ai === "fail" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>No pudimos reconocer el libro. Escribe el título y el autor.</p>}
 
       {/* Paso de portada */}
       {cover ? (
