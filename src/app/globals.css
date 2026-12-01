@@ -371,3 +371,4 @@ footer.foot{flex-shrink:0}
 @media (max-width:1000px){.brow{grid-template-columns:36px minmax(0,1fr) 56px 120px}.brow .bg,.brow .bcond,.brow .bd,.brow .bf{display:none}}
 .lp-wishes{margin-top:56px;display:flex;flex-direction:column;gap:16px;scroll-margin-top:90px}
 .lp-wishes .lp-shelf-head{margin-bottom:0}
+.book .btn.push{align-self:stretch;width:100%;justify-content:center;text-align:center;box-sizing:border-box}

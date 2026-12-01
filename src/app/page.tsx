@@ -150,7 +150,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
                 <div className="row" style={{ gap: 6 }}><span className="genre g-7">{wantedLabel(w.wanted)}</span></div>
                 {w.is_mine
                   ? <span className="chip s-disponible push">En tu lista</span>
-                  : <Link className="btn sm ghost push" href={user ? donateHref(w) : `/ingresar?next=${encodeURIComponent(donateHref(w))}`}>¡Lo tengo! Donarlo</Link>}
+                  : <Link className="btn sm push" href={user ? donateHref(w) : `/ingresar?next=${encodeURIComponent(donateHref(w))}`}>¡Lo tengo! Donarlo</Link>}
               </article>
             ))}
           </div>
