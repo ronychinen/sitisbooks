@@ -22,3 +22,11 @@ export const bookPath = (key: string) => `/libro/${bookSlug(key)}`;
 export const bookShareUrl = (key: string, ref?: string | null) => withRef(new URL(SITE_URL + bookPath(key)), ref);
 export const inviteUrl = (ref: string) => withRef(new URL(SITE_URL + "/"), ref);
 export const waLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+/** Enlace a "Donar" con el libro deseado ya cargado. */
+export const donateHref = (w: { title: string; author: string; cover_url: string | null }) => {
+  const sp = new URLSearchParams({ title: w.title, author: w.author });
+  if (w.cover_url) sp.set("cover", w.cover_url);
+  return `/donar?${sp.toString()}`;
+};
+export const wantedLabel = (n: number) => (n === 1 ? "1 persona lo quiere" : `${n} personas lo quieren`);

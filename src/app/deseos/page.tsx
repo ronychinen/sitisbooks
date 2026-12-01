@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { donateHref, wantedLabel } from "@/lib/share";
 import { getSession } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import { MAX_WISHES, type CatalogGroup, type Wish, type WishItem } from "@/lib/constants";
@@ -12,12 +13,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 
-const donateHref = (w: { title: string; author: string; cover_url: string | null }) => {
-  const sp = new URLSearchParams({ title: w.title, author: w.author });
-  if (w.cover_url) sp.set("cover", w.cover_url);
-  return `/donar?${sp.toString()}`;
-};
-const people = (n: number) => (n === 1 ? "1 persona lo quiere" : `${n} personas lo quieren`);
+const people = wantedLabel;
 
 export default async function Page() {
   const { supabase, user, profile } = await getSession();

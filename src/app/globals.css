@@ -369,3 +369,5 @@ footer.foot{flex-shrink:0}
 .brow .bs{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .brow .bs > span:not(.chip){font-size:10.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 @media (max-width:1000px){.brow{grid-template-columns:36px minmax(0,1fr) 56px 120px}.brow .bg,.brow .bcond,.brow .bd,.brow .bf{display:none}}
+.lp-wishes{margin-top:56px;display:flex;flex-direction:column;gap:16px;scroll-margin-top:90px}
+.lp-wishes .lp-shelf-head{margin-bottom:0}

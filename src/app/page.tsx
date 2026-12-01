@@ -4,11 +4,11 @@ import { getSession } from "@/lib/supabase/server";
 import BookCover from "@/components/BookCover";
 import ReviewCover from "@/components/ReviewCover";
 import Interest from "@/components/Interest";
-import { bookPath, bookShareUrl } from "@/lib/share";
+import { bookPath, bookShareUrl, donateHref, wantedLabel } from "@/lib/share";
 import GenreTag from "@/components/GenreTag";
 import SmoothLink from "@/components/SmoothLink";
 import CatalogFilters from "./CatalogFilters";
-import { copiesLabel, type CatalogGroup } from "@/lib/constants";
+import { copiesLabel, type CatalogGroup, type WishItem } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const jsonLd = {
@@ -32,11 +32,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
     const norm = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9ñ]+/g, " ").trim();
     if (norm) for (const w of norm.split(" ").slice(0, 6)) query = query.ilike("book_key", `%${w}%`);
   }
-  const [{ data }, { data: last }, { data: sharedData }] = await Promise.all([
+  const [{ data }, { data: last }, { data: sharedData }, { data: wishData }] = await Promise.all([
     query,
     supabase.from("catalog_groups").select("*").order("created_at", { ascending: false }).limit(60),
     libro ? supabase.from("catalog_groups").select("*").eq("book_key", libro.slice(0, 300)).maybeSingle() : Promise.resolve({ data: null }),
+    // Deseos sin ningún ejemplar disponible: lo que la comunidad está buscando
+    supabase.from("wish_catalog").select("*").eq("available", 0).order("wanted", { ascending: false }).order("created_at", { ascending: false }).limit(12),
   ]);
+  const wishes = (wishData ?? []) as WishItem[];
   const shared = sharedData as CatalogGroup | null;
   // 3 libros al azar en cada carga, priorizando los que tienen portada
   const pool = (last ?? []) as CatalogGroup[];
@@ -130,6 +133,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
             </article>
           ))}
         </div>
+      )}
+
+      {wishes.length > 0 && (
+        <section className="lp-wishes" id="buscados">
+          <div className="lp-shelf-head">
+            <h2>¿Tienes alguno de estos libros?</h2>
+            <p className="muted" style={{ margin: "4px 0 0" }}>Dónalo y haz feliz a un lector como tú.</p>
+          </div>
+          <div className="shelf">
+            {wishes.map((w) => (
+              <article className="book" key={w.book_key}>
+                <BookCover title={w.title} author={w.author} url={w.cover_url} />
+                <div className="title" title={w.title}>{w.title}</div>
+                <div className="author" title={w.author}>{w.author}</div>
+                <div className="row" style={{ gap: 6 }}><span className="genre g-7">{wantedLabel(w.wanted)}</span></div>
+                {w.is_mine
+                  ? <span className="chip s-disponible push">En tu lista</span>
+                  : <Link className="btn sm ghost push" href={user ? donateHref(w) : `/ingresar?next=${encodeURIComponent(donateHref(w))}`}>¡Lo tengo! Donarlo</Link>}
+              </article>
+            ))}
+          </div>
+          <Link className="linkbtn" href="/deseos" style={{ alignSelf: "flex-start" }}>Ver todos los libros buscados →</Link>
+        </section>
       )}
 
       <section className="lp-cta">
