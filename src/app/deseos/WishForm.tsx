@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { contactViolation } from "@/lib/constants";
+import { extFor, optimizeImage } from "@/lib/image";
 import BookCover from "@/components/BookCover";
+import CoverEditor from "@/components/CoverEditor";
 
 type Sug = { url: string; title: string; author: string; year?: string; source?: string };
 
@@ -23,6 +25,34 @@ export default function WishForm({ full }: { full: boolean }) {
   const [cands, setCands] = useState<Sug[] | null>(null);
   const [searching, setSearching] = useState(false);
   const lastQuery = useRef("");
+  const [own, setOwn] = useState(false); // portada subida por el usuario
+  const [editing, setEditing] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function pick(f?: File) {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return setError("Sube una imagen (JPG, PNG o WebP).");
+    if (f.size > 20 * 1024 * 1024) return setError("La imagen debe pesar menos de 20 MB.");
+    setError("");
+    setEditing(URL.createObjectURL(f)); // primero recorta/gira, luego se sube
+  }
+
+  async function upload(blob: Blob) {
+    setUploading(true); setError("");
+    try {
+      const sb = createClient();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error();
+      const body = await optimizeImage(blob, { maxSide: 1200, quality: 0.85, enhance: true });
+      const path = `${user.id}/deseo-${crypto.randomUUID()}.${extFor(body)}`;
+      const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
+      if (error) throw error;
+      setCover(sb.storage.from("portadas").getPublicUrl(path).data.publicUrl);
+      setOwn(true); setSugs([]); setOpen(false);
+    } catch { setError("No pudimos subir la foto. Inténtalo de nuevo."); }
+    setUploading(false);
+  }
 
   // Portadas: busca sola cuando hay título y autor (igual que en Donar)
   useEffect(() => {
@@ -69,7 +99,7 @@ export default function WishForm({ full }: { full: boolean }) {
     const { error } = await createClient().rpc("add_wish", { p_title: title, p_author: author, p_cover_url: cover });
     setBusy(false);
     if (error) { setError(error.message); return; }
-    setTitle(""); setAuthor(""); setCover(null); setCands(null); lastQuery.current = "";
+    setTitle(""); setAuthor(""); setCover(null); setOwn(false); setCands(null); lastQuery.current = "";
     router.refresh();
   }
 
@@ -80,7 +110,7 @@ export default function WishForm({ full }: { full: boolean }) {
       <div className="grid2">
         <label className="ac">Título
           <input required maxLength={160} autoComplete="off" value={title} placeholder="Ej. Cien años de soledad"
-            onChange={(e) => { typed.current = true; setTitle(e.target.value); setCover(null); }}
+            onChange={(e) => { typed.current = !own; setTitle(e.target.value); if (!own) setCover(null); }}
             onBlur={() => setOpen(false)} onFocus={() => sugs.length && setOpen(true)}
             onKeyDown={(e) => {
               if (!open || !sugs.length) return;
@@ -101,14 +131,14 @@ export default function WishForm({ full }: { full: boolean }) {
             </ul>
           )}
         </label>
-        <label>Autor<input required maxLength={120} value={author} onChange={(e) => { setAuthor(e.target.value); setCover(null); }} /></label>
+        <label>Autor<input required maxLength={120} value={author} onChange={(e) => { setAuthor(e.target.value); if (!own) setCover(null); }} /></label>
       </div>
       {cover ? (
         <div className="row" style={{ alignItems: "center", flexWrap: "nowrap" }}>
           <div style={{ width: 64, flex: "none" }}><BookCover title={title || "Sin título"} url={cover} /></div>
           <div className="stack" style={{ gap: 6 }}>
-            <b style={{ fontSize: 14 }}>Portada elegida</b>
-            <button type="button" className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => setCover(null)}>Cambiar portada</button>
+            <b style={{ fontSize: 14 }}>{own ? "Tu foto de portada" : "Portada elegida"}</b>
+            <button type="button" className="linkbtn" style={{ alignSelf: "flex-start" }} onClick={() => { setCover(null); setOwn(false); lastQuery.current = ""; }}>Cambiar portada</button>
           </div>
         </div>
       ) : searching ? (
@@ -130,8 +160,15 @@ export default function WishForm({ full }: { full: boolean }) {
       ) : (
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>Escribe el título y el autor: buscaremos la portada automáticamente.</p>
       )}
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      {!cover && (
+        <button type="button" className="btn sm ghost" style={{ alignSelf: "flex-start" }} disabled={uploading} onClick={() => fileRef.current?.click()}>
+          {uploading ? "Subiendo foto…" : cands && cands.length > 0 ? "¿No es ninguna? Sube una foto de la portada" : "📷 Subir foto de la portada"}
+        </button>
+      )}
+      {editing && <CoverEditor src={editing} onClose={() => { URL.revokeObjectURL(editing); setEditing(null); }} onDone={(b) => { URL.revokeObjectURL(editing); setEditing(null); upload(b); }} />}
       {error && <p className="error">{error}</p>}
-      <button className="btn" disabled={busy} style={{ alignSelf: "flex-start" }}>{busy ? "Agregando…" : "Agregar a mi lista"}</button>
+      <button className="btn" disabled={busy || uploading} style={{ alignSelf: "flex-start" }}>{busy ? "Agregando…" : "Agregar a mi lista"}</button>
     </form>
   );
 }

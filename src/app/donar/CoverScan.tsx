@@ -14,7 +14,7 @@ export default function CoverScan({ onPhoto, busy = false }: { onPhoto: (b: Blob
     if (!file.type.startsWith("image/")) { setMsg("Elige una foto de la portada."); return; }
     if (file.size > 20 * 1024 * 1024) { setMsg("La foto pesa más de 20 MB."); return; }
     setMsg(""); setWorking(true);
-    try { onPhoto(await optimizeImage(file, { maxSide: 1200, quality: 0.82 })); }
+    try { onPhoto(await optimizeImage(file, { maxSide: 1600, quality: 0.9 })); }
     finally { setWorking(false); }
   }
 

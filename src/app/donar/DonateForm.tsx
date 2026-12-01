@@ -144,7 +144,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     if (file.size > 20 * 1024 * 1024) { setError("La imagen pesa más de 20 MB."); return; }
     setUploading(true); setError("");
     const { data: { user } } = await supabase.auth.getUser();
-    const body = file instanceof File ? await optimizeImage(file, { maxSide: 1200, quality: 0.82 }) : file;
+    const body = await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
     const path = `${user!.id}/${crypto.randomUUID()}.${extFor(body)}`;
     const { error } = await supabase.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setUploading(false);

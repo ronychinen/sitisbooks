@@ -39,7 +39,7 @@ export default function BookAdminCard({ b, adminId, compact = false }: { b: Admi
     if (file.size > 20 * 1024 * 1024) return setMsg({ ok: false, t: "La imagen debe pesar menos de 20 MB." });
     setBusy(true); setMsg(null);
     const sb = createClient();
-    const body = file instanceof File ? await optimizeImage(file, { maxSide: 1200, quality: 0.82 }) : file;
+    const body = await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
     const path = `${adminId}/admin-${b.id}-${Date.now()}.${extFor(body)}`;
     const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setBusy(false);
