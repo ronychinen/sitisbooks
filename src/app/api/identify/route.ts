@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Inicia sesión" }, { status: 401 });
-  if (!allowed(user.id)) return NextResponse.json({ error: "Demasiados intentos. Escribe los datos a mano." }, { status: 429 });
+  // Admin sin límite por hora (para mejorar portadas en lote)
+  const isAdmin = (await supabase.rpc("is_admin")).data === true;
+  if (!isAdmin && !allowed(user.id)) return NextResponse.json({ error: "Demasiados intentos. Escribe los datos a mano." }, { status: 429 });
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("image");

@@ -63,7 +63,7 @@ export default function WishForm({ full }: { full: boolean }) {
       const { data: { user } } = await sb.auth.getUser();
       if (!user) throw new Error();
       const body = ready ? blob : await optimizeImage(blob, { maxSide: 1200, quality: 0.85, enhance: true });
-      const path = `${user.id}/deseo-${crypto.randomUUID()}.${extFor(body)}`;
+      const path = `${user.id}/deseo-${crypto.randomUUID()}-ai.${extFor(body)}`;
       const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
       if (error) throw error;
       setCover(sb.storage.from("portadas").getPublicUrl(path).data.publicUrl);

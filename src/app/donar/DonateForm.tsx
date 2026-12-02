@@ -165,7 +165,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     setUploading(true); setError("");
     const { data: { user } } = await supabase.auth.getUser();
     const body = ready ? file : await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
-    const path = `${user!.id}/${crypto.randomUUID()}.${extFor(body)}`;
+    const path = `${user!.id}/${crypto.randomUUID()}-ai.${extFor(body)}`;
     const { error } = await supabase.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setUploading(false);
     if (error) { scanned.current = false; setError("No pudimos subir la foto. Inténtalo de nuevo."); return; }

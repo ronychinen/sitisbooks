@@ -40,7 +40,7 @@ export default function BookAdminCard({ b, adminId, compact = false }: { b: Admi
     setBusy(true); setMsg(null);
     const sb = createClient();
     const body = await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
-    const path = `${adminId}/admin-${b.id}-${Date.now()}.${extFor(body)}`;
+    const path = `${adminId}/admin-${b.id}-${Date.now()}-ai.${extFor(body)}`;
     const { error } = await sb.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setBusy(false);
     if (error) return setMsg({ ok: false, t: "No se pudo subir la imagen." });

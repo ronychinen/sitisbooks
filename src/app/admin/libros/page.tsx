@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import BookAdminCard, { type AdminBook } from "./BookAdminCard";
 import SearchBox from "./SearchBox";
+import EnhanceCovers from "./EnhanceCovers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
 
   return (
     <div className="stack">
+      {!q && <EnhanceCovers books={all} adminId={user?.id ?? ""} />}
       <SearchBox initial={q} />
       <div className="subtabs" style={{ margin: 0 }}>
         {TABS.map(([k, label]) => (
