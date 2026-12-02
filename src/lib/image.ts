@@ -68,3 +68,70 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
 const toBlob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob | null>((ok) => c.toBlob((b) => ok(b), type, q));
 
 export const extFor = (b: Blob) => (b.type === "image/webp" ? "webp" : b.type === "image/png" ? "png" : b.type === "application/pdf" ? "pdf" : "jpg");
+
+/**
+ * Mejora la foto de una portada con la guía de la IA: gira, recorta solo la tapa (sin fondo),
+ * corrige balance de blancos y niveles (colores más fieles y vivos) y luego optimiza para la web
+ * (agranda si es pequeña, enfoque suave, WebP). No inventa nada: solo ajusta la foto real.
+ */
+export async function improveCover(file: Blob, ai: { box: [number, number, number, number] | null; rotation: number } | null): Promise<Blob> {
+  if (!file.type.startsWith("image/")) return file;
+  try {
+    const bmp = await decode(file);
+    const W = bmp.width, H = bmp.height;
+    // 1) Recorte en coordenadas de la foto original (box_2d = [ymin, xmin, ymax, xmax] de 0 a 1000) con un pequeño margen
+    let sx = 0, sy = 0, sw = W, sh = H;
+    if (ai?.box) {
+      const [y0, x0, y1, x1] = ai.box;
+      const pad = 0.015;
+      sx = Math.max(0, (x0 / 1000 - pad) * W); sy = Math.max(0, (y0 / 1000 - pad) * H);
+      sw = Math.min(W, (x1 / 1000 + pad) * W) - sx; sh = Math.min(H, (y1 / 1000 + pad) * H) - sy;
+      if (sw < W * 0.15 || sh < H * 0.15) { sx = 0; sy = 0; sw = W; sh = H; }
+    }
+    // 2) Giro
+    const rot = ai?.rotation ?? 0;
+    const turn = rot === 90 || rot === 270;
+    const scale = Math.min(1, 1800 / Math.max(sw, sh));
+    const cw = Math.round((turn ? sh : sw) * scale), ch = Math.round((turn ? sw : sh) * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return file;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch);
+    ctx.translate(cw / 2, ch / 2);
+    ctx.rotate((rot * Math.PI) / 180);
+    const dw = sw * scale, dh = sh * scale;
+    ctx.drawImage(bmp, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if ("close" in bmp) (bmp as ImageBitmap).close();
+    // 3) Balance de blancos + niveles automáticos
+    autoLevels(ctx, cw, ch);
+    const mid = await toBlob(canvas, "image/jpeg", 0.95);
+    if (!mid) return optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
+    // 4) Optimización final para la galería
+    return optimizeImage(mid, { maxSide: 1200, quality: 0.85, enhance: true });
+  } catch { return optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true }); }
+}
+
+/** Estira cada canal entre sus percentiles 0.5% y 99.5% (con tope para no exagerar). */
+function autoLevels(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  if (w * h > 4_000_000) return;
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  for (let i = 0; i < d.length; i += 4) { hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; }
+  const n = w * h, lo = n * 0.005, hi = n * 0.995;
+  const lut = hist.map((hst) => {
+    let a = 0, b = 255, acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hst[v]; if (acc > lo) { a = v; break; } }
+    acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hst[v]; if (acc >= hi) { b = v; break; } }
+    // Límite: no más de ~40 niveles de recorte por extremo (evita colores falsos)
+    a = Math.min(a, 40); b = Math.max(b, 215);
+    const t = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) t[v] = ((v - a) * 255) / Math.max(1, b - a);
+    return t;
+  });
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+  ctx.putImageData(img, 0, 0);
+}

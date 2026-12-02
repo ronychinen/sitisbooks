@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { extFor, optimizeImage } from "@/lib/image";
+import { extFor, improveCover, optimizeImage } from "@/lib/image";
 import { identifyCover } from "@/lib/identify";
 import { CONDITIONS, CONDITION_INFO, GENRES, contactViolation } from "@/lib/constants";
 import BookCover from "@/components/BookCover";
@@ -76,12 +76,13 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   async function identify(blob: Blob) {
     setAi("busy");
     const r = await identifyCover(blob);
-    if (!r) { setAi("fail"); return; }
+    if (!r || !r.found) { setAi("fail"); return r; }
     const cur = fieldsRef.current;
     if (!cur.title.trim()) setTitle(r.title);
     if (!cur.author.trim() && r.author) setAuthor(r.author);
     if (!cur.genre && r.genre) setGenre(r.genre);
     setAi("ok");
+    return r;
   }
 
   async function search() {
@@ -155,12 +156,12 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     }
   }
 
-  async function upload(file: File | Blob) {
+  async function upload(file: File | Blob, ready = false) {
     if (!file.type.startsWith("image/")) { setError("Sube una imagen (JPG o PNG)."); return; }
     if (file.size > 20 * 1024 * 1024) { setError("La imagen pesa más de 20 MB."); return; }
     setUploading(true); setError("");
     const { data: { user } } = await supabase.auth.getUser();
-    const body = await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
+    const body = ready ? file : await optimizeImage(file, { maxSide: 1200, quality: 0.85, enhance: true });
     const path = `${user!.id}/${crypto.randomUUID()}.${extFor(body)}`;
     const { error } = await supabase.storage.from("portadas").upload(path, body, { contentType: body.type, cacheControl: "31536000" });
     setUploading(false);
@@ -191,12 +192,15 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   }
 
   // Foto de la portada tomada por el usuario: queda como portada confirmada (no se busca otra)
-  function onPhoto(blob: Blob) {
+  async function onPhoto(blob: Blob) {
     setDone(""); setError("");
     scanned.current = true; sugReq.current++; setSugs([]); setSugOpen(false);
     setCandidates(null); setPicked(null);
-    upload(blob);
-    identify(blob);
+    setUploading(true);
+    // La IA identifica el libro y ubica la portada; con eso se recorta, gira y mejora la foto antes de subirla
+    const r = await identify(blob);
+    const improved = await improveCover(blob, r ?? null);
+    await upload(improved, true);
   }
 
   const coverUrl = cover && cover.kind !== "none" ? cover.url : null;
@@ -234,8 +238,8 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
         <label>Autor<input id="author" name="book-author" required maxLength={120} autoComplete="off" aria-invalid={!!authorErr} value={author} onChange={(e) => setAuthor(e.target.value)} onBlur={search} />
           {authorErr && <span className="error">El autor {authorErr}.</span>}</label>
       </div>
-      {ai === "busy" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>✨ Identificando el libro con IA…</p>}
-      {ai === "ok" && <p className="note" style={{ margin: 0 }}>✨ Completamos los datos con IA a partir de tu foto. Revisa que el título, el autor y el género sean correctos.</p>}
+      {ai === "busy" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>✨ Identificando el libro y mejorando tu foto con IA…</p>}
+      {ai === "ok" && <p className="note" style={{ margin: 0 }}>✨ Mejoramos tu foto y completamos los datos con IA. Revisa que el título, el autor y el género sean correctos.</p>}
       {ai === "fail" && <p className="muted" style={{ margin: 0, fontSize: 13 }}>No pudimos reconocer el libro. Escribe el título y el autor.</p>}
 
       {/* Paso de portada */}

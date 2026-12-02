@@ -30,12 +30,14 @@ async function models(key: string): Promise<string[]> {
 }
 
 const PROMPT = `Eres un experto bibliotecario. La imagen debería ser la portada (o lomo) de un libro.
-Identifica el libro y responde SOLO en JSON con: title, author, genre, confidence.
+Identifica el libro y ubica la portada en la foto. Responde SOLO en JSON con: title, author, genre, confidence, box_2d, rotation.
 - title: título tal como se publicó en español si la portada está en español (sin subtítulos largos, sin editorial).
 - author: nombre completo del autor o autores (separados por " y "). No incluyas prologuistas ni traductores.
 - genre: uno de esta lista exacta o cadena vacía: ${GENRES.join(", ")}.
 - confidence: número de 0 a 1.
-Si no es un libro o no puedes leerlo, responde {"title":"","author":"","genre":"","confidence":0}.`;
+- box_2d: [ymin, xmin, ymax, xmax] de la portada del libro (solo la tapa frontal, sin fondo ni manos), normalizado de 0 a 1000. Si no hay libro, [0,0,1000,1000].
+- rotation: grados en sentido horario que hay que girar la foto para que el texto de la portada quede derecho: 0, 90, 180 o 270.
+Si no es un libro o no puedes leerlo, title y author vacíos y confidence 0.`;
 
 // Límite simple por usuario (por instancia): 20 por hora
 const hits = new Map<string, number[]>();
@@ -70,8 +72,11 @@ export async function POST(req: NextRequest) {
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
-        properties: { title: { type: "STRING" }, author: { type: "STRING" }, genre: { type: "STRING" }, confidence: { type: "NUMBER" } },
-        required: ["title", "author", "genre", "confidence"],
+        properties: {
+          title: { type: "STRING" }, author: { type: "STRING" }, genre: { type: "STRING" }, confidence: { type: "NUMBER" },
+          box_2d: { type: "ARRAY", items: { type: "INTEGER" } }, rotation: { type: "INTEGER" },
+        },
+        required: ["title", "author", "genre", "confidence", "box_2d", "rotation"],
       },
     },
   };
@@ -93,8 +98,12 @@ export async function POST(req: NextRequest) {
       const author = String(out.author ?? "").trim().slice(0, 120);
       const genre = (GENRES as readonly string[]).includes(out.genre) ? out.genre : "";
       const confidence = Math.max(0, Math.min(1, Number(out.confidence) || 0));
-      if (!title || confidence < 0.4) return NextResponse.json({ found: false });
-      return NextResponse.json({ found: true, title, author, genre, confidence });
+      // Recorte y giro sugeridos (se validan aquí; el cliente los aplica)
+      const b = Array.isArray(out.box_2d) && out.box_2d.length === 4 ? out.box_2d.map((n: unknown) => Math.max(0, Math.min(1000, Math.round(Number(n) || 0)))) : null;
+      const box = b && b[2] - b[0] > 150 && b[3] - b[1] > 150 && (b[2] - b[0]) * (b[3] - b[1]) < 990_000 ? b : null;
+      const rotation = [0, 90, 180, 270].includes(Number(out.rotation)) ? Number(out.rotation) : 0;
+      const ok = !!title && confidence >= 0.4;
+      return NextResponse.json({ found: ok, title: ok ? title : "", author: ok ? author : "", genre: ok ? genre : "", confidence, box, rotation });
     } catch (e) { console.error("identify", model, e); errors.push(`${model}: error`); }
   }
   return NextResponse.json({ found: false, error: "No disponible", detail: errors }, { status: 502 });
