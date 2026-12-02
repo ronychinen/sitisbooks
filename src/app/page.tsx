@@ -52,7 +52,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(jsonLd) }} />
       {shared && (
-        <ReviewCover autoOpen hideTrigger title={shared.title} author={shared.author} url={shared.cover_url} genre={shared.genre} description={shared.description}
+        <ReviewCover autoOpen hideTrigger title={shared.title} author={shared.author} url={shared.cover_url} condition={shared.condition} genre={shared.genre} description={shared.description}
           requestHref={shared.request_id ? (user ? `/pedir/${shared.request_id}` : `/ingresar?next=${encodeURIComponent(`/pedir/${shared.request_id}`)}`) : null}
           shareUrl={bookShareUrl(shared.book_key, myRef)} pageHref={bookPath(shared.book_key)} views7d={shared.views_7d} views={shared.views} />
       )}

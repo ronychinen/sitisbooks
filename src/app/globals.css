@@ -374,3 +374,7 @@ footer.foot{flex-shrink:0}
 .book .btn.push{align-self:stretch;width:100%;justify-content:center;text-align:center;box-sizing:border-box}
 
 input[type=radio],input[type=checkbox]{width:auto;padding:0}
+.cond-box{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;background:var(--bg)}
+.cond-box .cb-k{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.cond-box b{font-size:15px}
+.cond-box .cb-d{font-size:13px;color:var(--muted);line-height:1.45}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ConditionBox from "./ConditionBox";
 import BookCover from "./BookCover";
 import GenreTag from "./GenreTag";
 import { isSpanish } from "@/lib/lang";
@@ -9,10 +10,10 @@ import Interest from "./Interest";
 import { trackBookView } from "@/lib/views";
 import { bookKey } from "@/lib/share";
 
-type Props = { title: string; author: string; url: string | null; tag?: string; genre?: string; description?: string | null; requestHref?: string | null; shareUrl?: string; autoOpen?: boolean; hideTrigger?: boolean; pageHref?: string; views7d?: number; views?: number };
+type Props = { title: string; author: string; url: string | null; tag?: string; condition?: string; genre?: string; description?: string | null; requestHref?: string | null; shareUrl?: string; autoOpen?: boolean; hideTrigger?: boolean; pageHref?: string; views7d?: number; views?: number };
 
 /** Portada clicable del catálogo: abre un modal con la reseña del libro. */
-export default function ReviewCover({ title, author, url, tag, genre, description, requestHref, shareUrl, autoOpen = false, hideTrigger = false, pageHref, views7d = 0, views = 0 }: Props) {
+export default function ReviewCover({ title, author, url, tag, condition, genre, description, requestHref, shareUrl, autoOpen = false, hideTrigger = false, pageHref, views7d = 0, views = 0 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // Reseñas guardadas en otro idioma se reemplazan por la versión en español
   const [text, setText] = useState<string | null>(description && isSpanish(description) ? description : null);
@@ -63,6 +64,7 @@ export default function ReviewCover({ title, author, url, tag, genre, descriptio
               {pageHref && <Link href={pageHref} style={{ fontSize: 14 }}>Ver página del libro →</Link>}
             </div>
           </div>
+          {(condition ?? tag) && <ConditionBox condition={(condition ?? tag)!} />}
           <div className="rm-text">
             {text ? text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)
               : state === "loading" ? <p className="muted">Buscando la reseña…</p>

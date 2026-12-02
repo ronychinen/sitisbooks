@@ -9,7 +9,8 @@ import GenreTag from "@/components/GenreTag";
 import ShareButtons from "@/components/ShareButtons";
 import Interest from "@/components/Interest";
 import TrackBookView from "@/components/TrackBookView";
-import { CONDITION_INFO, CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
+import ConditionBox from "@/components/ConditionBox";
+import { CONDITION_RANK, copiesLabel, type CatalogBook, type CatalogGroup } from "@/lib/constants";
 import { bookPath, bookShareUrl, keyFromSlug } from "@/lib/share";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { findSummary } from "@/lib/summary";
@@ -74,6 +75,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const copies = ((copiesData ?? []) as Pick<CatalogBook, "id" | "condition" | "is_mine" | "created_at">[])
     .filter((c) => !c.is_mine)
     .sort((x, y) => (CONDITION_RANK[x.condition] ?? 9) - (CONDITION_RANK[y.condition] ?? 9) || x.created_at.localeCompare(y.created_at));
+  const mine = ((copiesData ?? []) as Pick<CatalogBook, "id" | "condition" | "is_mine" | "created_at">[]).filter((c) => c.is_mine);
   const related = (relData ?? []) as CatalogGroup[];
   const pedir = (id: string) => (user ? `/pedir/${id}` : `/ingresar?next=${encodeURIComponent(`/pedir/${id}`)}`);
   const url = `${SITE_URL}${bookPath(g.book_key)}`;
@@ -111,17 +113,19 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             <div className="panel stack" style={{ gap: 12 }}>
               <b>{copiesLabel(copies.length)} {copies.length === 1 ? "disponible" : "disponibles"} en Lima</b>
               <Interest size="md" week={g.views_7d} total={g.views} />
-              {copies.length > 1 && (
-                <div className="row" style={{ gap: 8 }}>
-                  {copies.map((c) => <Link key={c.id} className="opt" title={CONDITION_INFO[c.condition]} href={pedir(c.id)}>{c.condition}</Link>)}
+              {copies.length > 1 ? (
+                <div className="stack" style={{ gap: 8 }}>
+                  {copies.map((c) => <ConditionBox key={c.id} condition={c.condition} action={<Link className="btn sm" href={pedir(c.id)}>Pedir este</Link>} />)}
                 </div>
-              )}
-              {CONDITION_INFO[copies[0].condition] && <p className="cond-note"><b>{copies[0].condition}:</b> {CONDITION_INFO[copies[0].condition]}</p>}
-              <Link className="btn lg" style={{ alignSelf: "flex-start" }} href={pedir(copies[0].id)}>Pedir este libro</Link>
+              ) : <ConditionBox condition={copies[0].condition} />}
+              {copies.length === 1 && <Link className="btn lg" style={{ alignSelf: "flex-start" }} href={pedir(copies[0].id)}>Pedir este libro</Link>}
               <span className="muted" style={{ fontSize: 13 }}>Usas 1 crédito y pagas solo el delivery y una comisión fija. {user ? "" : "Al registrarte recibes 1 crédito de bienvenida."}</span>
             </div>
           ) : (
-            <p className="note">Este ejemplar es tuyo. Compártelo para que encuentre lector más rápido.</p>
+            <div className="stack" style={{ gap: 10 }}>
+              <p className="note" style={{ margin: 0 }}>Este ejemplar es tuyo. Compártelo para que encuentre lector más rápido.</p>
+              {mine[0] && <ConditionBox condition={mine[0].condition} />}
+            </div>
           )}
 
           <ShareButtons small url={bookShareUrl(g.book_key, profile?.referral_code)} label="Compartir"
