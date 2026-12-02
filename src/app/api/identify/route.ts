@@ -5,38 +5,17 @@ import { GENRES } from "@/lib/constants";
 export const runtime = "nodejs";
 export const maxDuration = 20;
 
-// Modelos de visión de Gemini (nivel gratuito). Se consultan los disponibles para la clave y se prueban en orden.
-const FIXED = (process.env.GEMINI_MODEL || "").split(",").map((m) => m.trim()).filter(Boolean);
-let cache: { at: number; list: string[] } | null = null;
-
-async function models(key: string): Promise<string[]> {
-  if (FIXED.length) return FIXED;
-  if (cache && Date.now() - cache.at < 6 * 3600_000) return cache.list;
-  try {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(8000) });
-    if (r.ok) {
-      const j = await r.json();
-      const ver = (n: string) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? "0");
-      const list: string[] = (j.models ?? [])
-        .filter((m: { name: string; supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes("generateContent"))
-        .map((m: { name: string }) => m.name.replace(/^models\//, ""))
-        .filter((n: string) => /^gemini-[\d.]+-flash/.test(n) && !/(image|tts|audio|live|thinking|exp)/.test(n))
-        // Primero estables (sin preview), luego la versión más nueva; "lite" antes (más cupo gratis)
-        .sort((a: string, b: string) => (+/preview/.test(a) - +/preview/.test(b)) || (ver(b) - ver(a)) || (+!/lite/.test(a) - +!/lite/.test(b)));
-      if (list.length) { cache = { at: Date.now(), list: list.slice(0, 4) }; return cache.list; }
-    } else console.error("identify list", r.status, (await r.text()).slice(0, 300));
-  } catch (e) { console.error("identify list", e); }
-  return ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
-}
+import { geminiModels as models } from "@/lib/gemini";
 
 const PROMPT = `Eres un experto bibliotecario. La imagen debería ser la portada (o lomo) de un libro.
-Identifica el libro y ubica la portada en la foto. Responde SOLO en JSON con: title, author, genre, confidence, box_2d, rotation.
+Identifica el libro y ubica la portada en la foto. Responde SOLO en JSON con: title, author, genre, confidence, box_2d, rotation, summary.
 - title: título tal como se publicó en español si la portada está en español (sin subtítulos largos, sin editorial).
 - author: nombre completo del autor o autores (separados por " y "). No incluyas prologuistas ni traductores.
 - genre: uno de esta lista exacta o cadena vacía: ${GENRES.join(", ")}.
 - confidence: número de 0 a 1.
 - box_2d: [ymin, xmin, ymax, xmax] de la portada del libro (solo la tapa frontal, sin fondo ni manos), normalizado de 0 a 1000. Si no hay libro, [0,0,1000,1000].
 - rotation: grados en sentido horario que hay que girar la foto para que el texto de la portada quede derecho: 0, 90, 180 o 270.
+- summary: reseña breve en español neutro (2 a 4 oraciones, máximo 450 caracteres) de qué trata el libro, sin spoilers del final, en tono cálido que invite a leerlo. Solo si conoces el libro con seguridad; si no, cadena vacía. No inventes datos.
 Si no es un libro o no puedes leerlo, title y author vacíos y confidence 0.`;
 
 // Límite simple por usuario (por instancia): 20 por hora
@@ -74,9 +53,9 @@ export async function POST(req: NextRequest) {
         type: "OBJECT",
         properties: {
           title: { type: "STRING" }, author: { type: "STRING" }, genre: { type: "STRING" }, confidence: { type: "NUMBER" },
-          box_2d: { type: "ARRAY", items: { type: "INTEGER" } }, rotation: { type: "INTEGER" },
+          box_2d: { type: "ARRAY", items: { type: "INTEGER" } }, rotation: { type: "INTEGER" }, summary: { type: "STRING" },
         },
-        required: ["title", "author", "genre", "confidence", "box_2d", "rotation"],
+        required: ["title", "author", "genre", "confidence", "box_2d", "rotation", "summary"],
       },
     },
   };
@@ -103,7 +82,8 @@ export async function POST(req: NextRequest) {
       const box = b && b[2] - b[0] > 150 && b[3] - b[1] > 150 && (b[2] - b[0]) * (b[3] - b[1]) < 990_000 ? b : null;
       const rotation = [0, 90, 180, 270].includes(Number(out.rotation)) ? Number(out.rotation) : 0;
       const ok = !!title && confidence >= 0.4;
-      return NextResponse.json({ found: ok, title: ok ? title : "", author: ok ? author : "", genre: ok ? genre : "", confidence, box, rotation });
+      const summary = ok && confidence >= 0.6 ? String(out.summary ?? "").trim().slice(0, 600) : "";
+      return NextResponse.json({ found: ok, title: ok ? title : "", author: ok ? author : "", genre: ok ? genre : "", summary, confidence, box, rotation });
     } catch (e) { console.error("identify", model, e); errors.push(`${model}: error`); }
   }
   return NextResponse.json({ found: false, error: "No disponible", detail: errors }, { status: 502 });

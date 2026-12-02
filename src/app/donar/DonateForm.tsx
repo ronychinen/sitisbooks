@@ -40,11 +40,13 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
   const [summaryState, setSummaryState] = useState<"idle" | "loading" | "found" | "none">("idle");
   const summaryEdited = useRef(false);
   const summaryFor = useRef("");
+  const aiSummary = useRef(""); // reseña escrita por la IA a partir de la foto
   useEffect(() => {
     if (!cover || title.trim().length < 2) return;
     const key = `${title.trim()}|${author.trim()}`;
     if (summaryFor.current === key || summaryEdited.current) return;
     summaryFor.current = key;
+    if (aiSummary.current) { setSummary(aiSummary.current); setSummaryState("found"); return; }
     setSummaryState("loading");
     const ctrl = new AbortController();
     fetch(`/api/summary?v=2&title=${encodeURIComponent(title.trim())}&author=${encodeURIComponent(author.trim())}`, { signal: ctrl.signal })
@@ -78,6 +80,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     const r = await identifyCover(blob);
     if (!r || !r.found) { setAi("fail"); return r; }
     const cur = fieldsRef.current;
+    if (r.summary && !summaryEdited.current) { aiSummary.current = r.summary; summaryFor.current = ""; }
     if (!cur.title.trim()) setTitle(r.title);
     if (!cur.author.trim() && r.author) setAuthor(r.author);
     if (!cur.genre && r.genre) setGenre(r.genre);
@@ -186,7 +189,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     setDone(title); setDoneKey(bookKey(title, author));
     setTitle(""); setAuthor(""); setGenre(""); setCondition(""); setAi("");
     setCandidates(null); setPicked(null); setCover(null); lastQuery.current = ""; scanned.current = false;
-    setSummary(""); setSummaryState("idle"); summaryEdited.current = false; summaryFor.current = "";
+    setSummary(""); setSummaryState("idle"); summaryEdited.current = false; summaryFor.current = ""; aiSummary.current = "";
     typedTitle.current = false; setSugs([]); setSugOpen(false);
     router.refresh();
   }
@@ -196,6 +199,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
     setDone(""); setError("");
     scanned.current = true; sugReq.current++; setSugs([]); setSugOpen(false);
     setCandidates(null); setPicked(null);
+    aiSummary.current = "";
     setUploading(true);
     // La IA identifica el libro y ubica la portada; con eso se recorta, gira y mejora la foto antes de subirla
     const r = await identify(blob);
@@ -258,7 +262,7 @@ export default function DonateForm({ addresses, initial, refCode = null }: { add
           <textarea rows={5} maxLength={2000} value={summary}
             placeholder={summaryState === "loading" ? "Buscando una reseña del libro…" : "Cuenta de qué trata el libro en pocas líneas."}
             onChange={(e) => { summaryEdited.current = true; setSummary(e.target.value); }} />
-          {summaryState === "found" && !summaryEdited.current && <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>La encontramos automáticamente. Revísala y edítala si hace falta.</span>}
+          {summaryState === "found" && !summaryEdited.current && <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>✨ La completamos automáticamente. Revísala y edítala si hace falta.</span>}
           {summaryState === "none" && !summary && <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>No encontramos una reseña para este libro. Puedes escribir una corta.</span>}
         </label>
       )}
