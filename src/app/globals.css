@@ -383,3 +383,9 @@ input[type=radio],input[type=checkbox]{width:auto;padding:0}
 .enh b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .enh-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .enh-pair small{display:block;text-align:center;font-size:11px;color:var(--muted);margin-top:2px}
+.ig-preview-wrap{position:relative;display:flex}
+.ig-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);border-radius:10px;font-size:13px;color:var(--muted)}
+.ig-bgs{display:grid;grid-template-columns:repeat(4,48px);gap:6px;max-width:216px}
+.ig-bgs button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;cursor:pointer;background:none;width:48px;height:60px}
+.ig-bgs button.on{border-color:var(--accent)}
+.ig-bgs img{width:100%;height:100%;object-fit:cover;display:block}

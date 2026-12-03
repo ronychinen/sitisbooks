@@ -29,11 +29,12 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
-  const { bookId, caption } = await req.json().catch(() => ({}));
+  const { bookId, caption, bg } = await req.json().catch(() => ({}));
+  const bgq = typeof bg === "string" && /^\d{1,12}$/.test(bg) ? `&bg=${bg}` : "";
   if (typeof bookId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookId)) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
   const { supabase, c, err } = await creds();
   if (!c) return NextResponse.json({ error: err }, { status: 400 });
-  const body = new URLSearchParams({ url: `${SITE_URL}/api/ig-image/${bookId}.jpg?v=${Date.now()}`, caption: String(caption ?? "").slice(0, 5000), access_token: c.token! });
+  const body = new URLSearchParams({ url: `${SITE_URL}/api/ig-image/${bookId}.jpg?v=${Date.now()}${bgq}`, caption: String(caption ?? "").slice(0, 5000), access_token: c.token! });
   const r = await fetch(`${FB}/${c.page_id}/photos`, { method: "POST", body }).then((x) => x.json()).catch(() => ({}));
   if (!r?.id) return NextResponse.json({ error: fbErr(r) }, { status: 502 });
   const permalink = `https://www.facebook.com/${r.post_id ?? r.id}`;
