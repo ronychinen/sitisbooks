@@ -20,31 +20,19 @@ async function coverDataUri(url: string | null) {
   } catch { return null; }
 }
 
-// Fondo temático: foto de Pixabay ("pb123") o Pexels ("123"), descargada y recortada a 1080×1350
+// Fondo temático: foto de Pixabay ("pb123"), descargada a nuestro servidor y recortada a 1080×1350
 async function backgroundPhoto(bg: string | null) {
-  if (!bg || !/^(pb)?\d{1,12}$/.test(bg)) return null;
+  const key = process.env.PIXABAY_API_KEY;
+  if (!bg || !/^pb\d{1,12}$/.test(bg) || !key) return null;
   try {
-    let url: string | undefined, by = "", site = "";
-    if (bg.startsWith("pb")) {
-      const key = process.env.PIXABAY_API_KEY;
-      if (!key) return null;
-      const m = await fetch(`https://pixabay.com/api/?key=${key}&id=${bg.slice(2)}`, { signal: AbortSignal.timeout(8000) });
-      if (!m.ok) return null;
-      const p = (await m.json()).hits?.[0];
-      url = p?.largeImageURL; by = String(p?.user ?? ""); site = "Pixabay";
-    } else {
-      const key = process.env.PEXELS_API_KEY;
-      if (!key) return null;
-      const m = await fetch(`https://api.pexels.com/v1/photos/${bg}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
-      if (!m.ok) return null;
-      const p = await m.json();
-      url = p?.src?.large2x || p?.src?.original; by = String(p?.photographer ?? ""); site = "Pexels";
-    }
-    if (!url) return null;
-    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const m = await fetch(`https://pixabay.com/api/?key=${key}&id=${bg.slice(2)}`, { signal: AbortSignal.timeout(8000) });
+    if (!m.ok) return null;
+    const p = (await m.json()).hits?.[0];
+    if (!p?.largeImageURL) return null;
+    const r = await fetch(p.largeImageURL, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) return null;
     const jpg = await sharp(Buffer.from(await r.arrayBuffer())).resize(W, H, { fit: "cover", position: "attention" }).modulate({ brightness: 0.9 }).jpeg({ quality: 85 }).toBuffer();
-    return { src: `data:image/jpeg;base64,${jpg.toString("base64")}`, by: `${by.slice(0, 40)} / ${site}` };
+    return { src: `data:image/jpeg;base64,${jpg.toString("base64")}`, by: `${String(p.user ?? "").slice(0, 40)} / Pixabay` };
   } catch { return null; }
 }
 

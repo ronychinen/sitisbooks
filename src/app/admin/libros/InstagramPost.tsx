@@ -29,7 +29,7 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
   const [fb, setFb] = useState(!b.fb_posted_at);
   const [results, setResults] = useState<{ net: string; ok: boolean; t: string; link?: string }[]>([]);
   const done = results.length > 0 && results.every((r) => r.ok);
-  // Fondo: liso (azul de marca) o foto temática de Pexels elegida con IA
+  // Fondo: liso (azul de marca) o foto temática de Pixabay elegida con IA
   const [mode, setMode] = useState<"liso" | "foto">("liso");
   const [photos, setPhotos] = useState<{ id: string; by: string; thumb: string }[] | null>(null);
   const [bg, setBg] = useState<string | null>(null);

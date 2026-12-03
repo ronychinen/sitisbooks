@@ -91,9 +91,3 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ found: false, error: "No disponible", detail: errors }, { status: 502 });
 }
 
-// Diagnóstico (sin datos sensibles): ¿hay clave y qué modelos se usarían?
-export async function GET() {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ configured: false });
-  return NextResponse.json({ configured: true, models: await models(key) });
-}

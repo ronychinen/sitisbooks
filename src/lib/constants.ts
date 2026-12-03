@@ -108,8 +108,6 @@ export const fmtD = (v: string | null | undefined) =>
   v ? new Date(v).toLocaleDateString("es-PE", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Lima" }) : "—";
 export const fmtDT = (v: string | null | undefined) =>
   v ? new Date(v).toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Lima" }) : "—";
-export const tariffFor = (s: Settings | null, district: string) =>
-  Number(s?.tariffs?.[district] ?? s?.default_tariff ?? 12);
 
 /** Enlace a Google Maps: por coordenadas si existen, si no por texto. */
 export const mapsLink = (lat: number | null | undefined, lng: number | null | undefined, text: string) =>
