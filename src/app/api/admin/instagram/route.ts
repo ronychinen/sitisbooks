@@ -38,8 +38,7 @@ export async function GET() {
 // POST { bookId, caption }: crea el post y lo publica
 export async function POST(req: NextRequest) {
   if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
-  const { bookId, caption, bg } = await req.json().catch(() => ({}));
-  const bgq = typeof bg === "string" && /^pb\d{1,12}$/.test(bg) ? `&bg=${bg}` : "";
+  const { bookId, caption } = await req.json().catch(() => ({}));
   if (typeof bookId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookId)) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
   const text = String(caption ?? "").slice(0, 2200);
   const { supabase, c, err } = await creds();
@@ -48,7 +47,7 @@ export async function POST(req: NextRequest) {
   const IG = hostFor(c.token!);
 
   // 1) Contenedor con la imagen (Instagram la descarga desde nuestra URL pública)
-  const imageUrl = `${SITE_URL}/api/ig-image/${bookId}.jpg?v=${Date.now()}${bgq}`;
+  const imageUrl = `${SITE_URL}/api/ig-image/${bookId}.jpg?v=${Date.now()}`;
   const body = new URLSearchParams({ image_url: imageUrl, caption: text, alt_text: "Portada del libro disponible en Sitisbooks" });
   const created = await fetch(`${IG}/${c.user_id}/media?access_token=${token}`, { method: "POST", body }).then((x) => x.json()).catch(() => ({}));
   if (!created?.id) return NextResponse.json({ error: igErr(created) }, { status: 502 });

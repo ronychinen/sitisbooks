@@ -29,27 +29,10 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
   const [fb, setFb] = useState(!b.fb_posted_at);
   const [results, setResults] = useState<{ net: string; ok: boolean; t: string; link?: string }[]>([]);
   const done = results.length > 0 && results.every((r) => r.ok);
-  // Fondo: liso (azul de marca) o foto temática de Pixabay elegida con IA
-  const [mode, setMode] = useState<"liso" | "foto">("liso");
-  const [photos, setPhotos] = useState<{ id: string; by: string; thumb: string }[] | null>(null);
-  const [bg, setBg] = useState<string | null>(null);
-  const [bgErr, setBgErr] = useState("");
-  const [loadingBg, setLoadingBg] = useState(false);
   const [imgLoading, setImgLoading] = useState(true);
-  const preview = `/api/ig-image/${b.id}.jpg?v=${Date.now() >> 16}${mode === "foto" && bg ? `&bg=${bg}` : ""}`;
+  const preview = `/api/ig-image/${b.id}.jpg?v=${Date.now() >> 16}`;
   useEffect(() => setImgLoading(true), [preview]);
 
-  async function useFoto() {
-    setMode("foto");
-    if (photos) return;
-    setLoadingBg(true); setBgErr("");
-    const q = new URLSearchParams({ title: b.title, author: b.author, genre: b.genre, desc: (b.description ?? "").slice(0, 500) });
-    const r = await fetch(`/api/admin/ig-bg?${q}`);
-    const j = await r.json().catch(() => ({}));
-    setLoadingBg(false);
-    if (!r.ok || !j.photos?.length) { setBgErr(j.error || "No encontramos fotos para este libro."); setPhotos([]); return; }
-    setPhotos(j.photos); setBg(j.photos[0].id);
-  }
 
   // Sin reseña guardada: se busca una para el texto
   useEffect(() => {
@@ -63,7 +46,7 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
     const out: typeof results = [];
     for (const [net, on, url] of [["Instagram", ig, "/api/admin/instagram"], ["Facebook", fb, "/api/admin/facebook"]] as const) {
       if (!on) continue;
-      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId: b.id, caption, bg: mode === "foto" ? bg : null }) });
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId: b.id, caption }) });
       const j = await r.json().catch(() => ({}));
       out.push(r.ok && j.ok ? { net, ok: true, t: "publicado", link: j.permalink ?? undefined } : { net, ok: false, t: j.error || "no se pudo publicar" });
       setResults([...out]);
@@ -80,21 +63,6 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
           <img src={preview} alt="Vista previa del post" className="ig-preview" onLoad={() => setImgLoading(false)} onError={() => setImgLoading(false)} />
           {imgLoading && <span className="ig-loading">Generando imagen…</span>}
         </div>
-        <div className="row" style={{ gap: 6 }}>
-          <span className="muted" style={{ fontSize: 13 }}>Fondo:</span>
-          <button type="button" className={`opt${mode === "liso" ? " on" : ""}`} onClick={() => setMode("liso")}>Liso</button>
-          <button type="button" className={`opt${mode === "foto" ? " on" : ""}`} onClick={useFoto}>{loadingBg ? "Buscando…" : "Con imagen"}</button>
-        </div>
-        {mode === "foto" && bgErr && <span className="error" style={{ fontSize: 12 }}>{bgErr}</span>}
-        {mode === "foto" && photos && photos.length > 0 && (
-          <div className="ig-bgs">
-            {photos.map((p) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <button type="button" key={p.id} className={bg === p.id ? "on" : ""} onClick={() => setBg(p.id)} title={`Foto: ${p.by}`}><img src={p.thumb} alt="" /></button>
-            ))}
-            <small className="muted" style={{ gridColumn: "1 / -1", fontSize: 11 }}>Fotos de Pixabay</small>
-          </div>
-        )}
       </div>
       <div className="stack" style={{ gap: 8, flex: 1, minWidth: 0 }}>
         <label>Texto del post <span className="muted" style={{ fontWeight: 400 }}>({caption.length}/2200)</span>
