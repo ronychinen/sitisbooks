@@ -7,7 +7,7 @@ export const maxDuration = 20;
 
 type Photo = { id: string; by: string; thumb: string };
 
-// GET ?book=<id>: fotos de Pixabay que hacen referencia al libro (para el fondo del post). Solo admin.
+// GET ?title&author&genre&desc: fotos de Pixabay que hacen referencia al libro (para el fondo del post). Solo admin.
 export async function GET(req: NextRequest) {
   if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
   const supabase = await createClient();
@@ -15,10 +15,10 @@ export async function GET(req: NextRequest) {
   const pixabay = process.env.PIXABAY_API_KEY;
   if (!pixabay) return NextResponse.json({ error: "Falta configurar PIXABAY_API_KEY en Vercel." }, { status: 503 });
 
-  const id = req.nextUrl.searchParams.get("book") || "";
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
-  const { data: b } = await supabase.from("books").select("title, author, genre, description").eq("id", id).maybeSingle();
-  if (!b) return NextResponse.json({ error: "Libro no encontrado" }, { status: 404 });
+  // Datos del libro enviados por el admin (la tabla de libros no es legible directamente por RLS)
+  const sp = req.nextUrl.searchParams;
+  const b = { title: (sp.get("title") || "").slice(0, 160), author: (sp.get("author") || "").slice(0, 120), genre: (sp.get("genre") || "").slice(0, 40), description: (sp.get("desc") || "").slice(0, 500) };
+  if (!b.title) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
 
   // La IA propone búsquedas en inglés (los bancos de fotos encuentran más) que evoquen el tema del libro
   const ai = await geminiJSON<{ queries: string[] }>(

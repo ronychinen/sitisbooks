@@ -43,7 +43,8 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
     setMode("foto");
     if (photos) return;
     setLoadingBg(true); setBgErr("");
-    const r = await fetch(`/api/admin/ig-bg?book=${b.id}`);
+    const q = new URLSearchParams({ title: b.title, author: b.author, genre: b.genre, desc: (b.description ?? "").slice(0, 500) });
+    const r = await fetch(`/api/admin/ig-bg?${q}`);
     const j = await r.json().catch(() => ({}));
     setLoadingBg(false);
     if (!r.ok || !j.photos?.length) { setBgErr(j.error || "No encontramos fotos para este libro."); setPhotos([]); return; }
