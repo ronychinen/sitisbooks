@@ -89,8 +89,9 @@ export default function InstagramPost({ b, onClose }: { b: AdminBook; onClose: (
           <div className="ig-bgs">
             {photos.map((p) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <button type="button" key={p.id} className={bg === p.id ? "on" : ""} onClick={() => setBg(p.id)} title={`Foto: ${p.by} / Pexels`}><img src={p.thumb} alt="" /></button>
+              <button type="button" key={p.id} className={bg === p.id ? "on" : ""} onClick={() => setBg(p.id)} title={`Foto: ${p.by}`}><img src={p.thumb} alt="" /></button>
             ))}
+            <small className="muted" style={{ gridColumn: "1 / -1", fontSize: 11 }}>Fotos de Pixabay</small>
           </div>
         )}
       </div>

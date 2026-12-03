@@ -12,8 +12,8 @@ export async function GET(req: NextRequest) {
   if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
   const supabase = await createClient();
   if ((await supabase.rpc("is_admin")).data !== true) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  const key = process.env.PEXELS_API_KEY;
-  if (!key) return NextResponse.json({ error: "Falta configurar PEXELS_API_KEY en Vercel." }, { status: 503 });
+  const pexels = process.env.PEXELS_API_KEY, pixabay = process.env.PIXABAY_API_KEY;
+  if (!pexels && !pixabay) return NextResponse.json({ error: "Falta configurar PIXABAY_API_KEY en Vercel." }, { status: 503 });
 
   const id = req.nextUrl.searchParams.get("book") || "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
@@ -33,14 +33,19 @@ Deben evocar el tema, la época o el ambiente (ej. "vintage warship ocean", "old
   const photos: Photo[] = [];
   for (const q of queries) {
     try {
-      const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=8`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) continue;
-      const j = await r.json();
-      for (const p of j.photos ?? []) {
-        const pid = String(p.id);
-        if (seen.has(pid)) continue;
-        seen.add(pid);
-        photos.push({ id: pid, by: String(p.photographer ?? ""), thumb: p.src?.medium ?? p.src?.small });
+      if (pixabay) {
+        // Pixabay (ids con prefijo "pb")
+        const r = await fetch(`https://pixabay.com/api/?key=${pixabay}&q=${encodeURIComponent(q)}&image_type=photo&orientation=vertical&safesearch=true&per_page=10&lang=en`, { signal: AbortSignal.timeout(8000) });
+        if (r.ok) for (const p of (await r.json()).hits ?? []) {
+          const pid = `pb${p.id}`;
+          if (!seen.has(pid)) { seen.add(pid); photos.push({ id: pid, by: String(p.user ?? ""), thumb: p.webformatURL ?? p.previewURL }); }
+        }
+      } else if (pexels) {
+        const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&orientation=portrait&per_page=8`, { headers: { Authorization: pexels }, signal: AbortSignal.timeout(8000) });
+        if (r.ok) for (const p of (await r.json()).photos ?? []) {
+          const pid = String(p.id);
+          if (!seen.has(pid)) { seen.add(pid); photos.push({ id: pid, by: String(p.photographer ?? ""), thumb: p.src?.medium ?? p.src?.small }); }
+        }
       }
     } catch { /* siguiente búsqueda */ }
     if (photos.length >= 12) break;

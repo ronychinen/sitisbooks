@@ -39,7 +39,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (req.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ error: "No permitido" }, { status: 403 });
   const { bookId, caption, bg } = await req.json().catch(() => ({}));
-  const bgq = typeof bg === "string" && /^\d{1,12}$/.test(bg) ? `&bg=${bg}` : "";
+  const bgq = typeof bg === "string" && /^(pb)?\d{1,12}$/.test(bg) ? `&bg=${bg}` : "";
   if (typeof bookId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookId)) return NextResponse.json({ error: "Libro inválido" }, { status: 400 });
   const text = String(caption ?? "").slice(0, 2200);
   const { supabase, c, err } = await creds();

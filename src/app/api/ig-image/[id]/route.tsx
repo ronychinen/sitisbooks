@@ -20,18 +20,31 @@ async function coverDataUri(url: string | null) {
   } catch { return null; }
 }
 
-// Fondo temático: foto de Pexels (por id) recortada a 1080×1350
+// Fondo temático: foto de Pixabay ("pb123") o Pexels ("123"), descargada y recortada a 1080×1350
 async function backgroundPhoto(bg: string | null) {
-  const key = process.env.PEXELS_API_KEY;
-  if (!bg || !/^\d{1,12}$/.test(bg) || !key) return null;
+  if (!bg || !/^(pb)?\d{1,12}$/.test(bg)) return null;
   try {
-    const meta = await fetch(`https://api.pexels.com/v1/photos/${bg}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
-    if (!meta.ok) return null;
-    const p = await meta.json();
-    const r = await fetch(p?.src?.large2x || p?.src?.original, { signal: AbortSignal.timeout(10000) });
+    let url: string | undefined, by = "", site = "";
+    if (bg.startsWith("pb")) {
+      const key = process.env.PIXABAY_API_KEY;
+      if (!key) return null;
+      const m = await fetch(`https://pixabay.com/api/?key=${key}&id=${bg.slice(2)}`, { signal: AbortSignal.timeout(8000) });
+      if (!m.ok) return null;
+      const p = (await m.json()).hits?.[0];
+      url = p?.largeImageURL; by = String(p?.user ?? ""); site = "Pixabay";
+    } else {
+      const key = process.env.PEXELS_API_KEY;
+      if (!key) return null;
+      const m = await fetch(`https://api.pexels.com/v1/photos/${bg}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(8000) });
+      if (!m.ok) return null;
+      const p = await m.json();
+      url = p?.src?.large2x || p?.src?.original; by = String(p?.photographer ?? ""); site = "Pexels";
+    }
+    if (!url) return null;
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!r.ok) return null;
     const jpg = await sharp(Buffer.from(await r.arrayBuffer())).resize(W, H, { fit: "cover", position: "attention" }).modulate({ brightness: 0.9 }).jpeg({ quality: 85 }).toBuffer();
-    return { src: `data:image/jpeg;base64,${jpg.toString("base64")}`, by: String(p.photographer ?? "").slice(0, 40) };
+    return { src: `data:image/jpeg;base64,${jpg.toString("base64")}`, by: `${by.slice(0, 40)} / ${site}` };
   } catch { return null; }
 }
 
@@ -52,7 +65,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           <img src={photo.src} width={W} height={H} style={{ position: "absolute", top: 0, left: 0 }} alt="" />
         )}
         {photo && <div style={{ position: "absolute", top: 0, left: 0, width: W, height: H, display: "flex", background: "linear-gradient(180deg, rgba(10,18,40,0.55) 0%, rgba(10,18,40,0.05) 22%, rgba(10,18,40,0.10) 55%, rgba(10,18,40,0.85) 82%, rgba(10,18,40,0.92) 100%)" }} />}
-        {photo?.by && <div style={{ position: "absolute", right: 24, bottom: 10, display: "flex", fontSize: 16, opacity: 0.7 }}>{`Foto: ${photo.by} / Pexels`}</div>}
+        {photo?.by && <div style={{ position: "absolute", right: 24, bottom: 10, display: "flex", fontSize: 16, opacity: 0.7 }}>{`Foto: ${photo.by}`}</div>}
       <div style={{ width: W, height: H, display: "flex", flexDirection: "column", padding: "48px 64px", position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center" }}>
